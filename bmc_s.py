@@ -8,7 +8,6 @@ import json
 import threading
 import time
 import uuid
-import threading
 from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
@@ -18,6 +17,7 @@ ORCHESTRATOR = "127.0.0.1"
 ORCHESTRATOR_PORT = 12221
 MODULES_FILE = Path(__file__).with_name("modules.json")
 MAX_RESPONSE = 64 * 1024
+PRINT_LOCK = threading.Lock()
 
 # Installed implementations. An entry is executable only when its version
 # exactly matches the shared module repository.
@@ -31,6 +31,11 @@ REPOSITORY = {
     item["module_identification"]: item
     for item in json.loads(MODULES_FILE.read_text(encoding="utf-8"))["modules"]
 }
+
+
+def log(server_id: str, message: str):
+    with PRINT_LOCK:
+        print(f"[BMC-S:{server_id[:8]}] {message}", flush=True)
 
 
 def api(method: str, path: str, payload=None):
@@ -89,7 +94,7 @@ def execute_http_get(parameters: dict) -> dict:
         connection.close()
 
 
-def run_once(compatible, server_id):
+def run_once(compatible: dict, server_id: str) -> bool:
     for module_id, implementation in compatible.items():
         definition = REPOSITORY[module_id]
         claim = {
@@ -101,13 +106,11 @@ def run_once(compatible, server_id):
         if status == 204:
             continue
         if status != 200:
-            print(f"[BMC-S:{server_id}] Claim rejected: HTTP {status}: {task}")
+            log(server_id, f"Claim rejected: HTTP {status}: {task}")
             continue
+
         task_id = task["task_identification"]
-        print(
-            f"[BMC-S:{server_id}] Executing {task_id} using "
-            f"{module_id}@{definition['module_version']}"
-        )
+        log(server_id, f"Executing {task_id} using {module_id}@{definition['module_version']}")
         try:
             if implementation["execute"] == "http_get":
                 results = execute_http_get(task["parameters"])
@@ -115,69 +118,61 @@ def run_once(compatible, server_id):
                 raise RuntimeError("No implementation registered")
         except Exception as exc:
             results = {"error": str(exc)}
+
         finish = {"server_identification": server_id, "results": results}
         finish_status, finished = api(
             "POST", f"/api/v1/tasks/{task_id}/finish", finish
         )
-        print(
-            f"[BMC-S:{server_id}] Completion HTTP {finish_status}: "
-            f"{json.dumps(finished, ensure_ascii=False)}"
-        )
+        log(server_id, f"Completion HTTP {finish_status}: {json.dumps(finished, ensure_ascii=False)}")
         return True
     return False
 
 
-def worker(server_id, compatible, poll_interval, once, stop_event):
-    print(f"[BMC-S:{server_id}] Worker started")
-    while not stop_event.is_set():
-        try:
-            worked = run_once(compatible, server_id)
-        except RuntimeError as exc:
-            print(f"[BMC-S:{server_id}] {exc}")
-            worked = False
-        if once:
-            break
-        if not worked:
-            stop_event.wait(poll_interval)
-    print(f"[BMC-S:{server_id}] Worker stopped")
-
-
-def worker(server_id: str, compatible: dict, poll: float, once: bool):
+def worker(server_id: str, compatible: dict, poll: float, once: bool,
+           stop_event: threading.Event):
     log(server_id, f"Worker started; compatible modules: {len(compatible)}")
-    while True:
+    while not stop_event.is_set():
         try:
             worked = run_once(compatible, server_id)
         except RuntimeError as exc:
             log(server_id, str(exc))
             worked = False
+
         if once:
             break
         if not worked:
-            time.sleep(poll)
+            stop_event.wait(poll)
     log(server_id, "Worker stopped")
 
 
 def main():
     parser = argparse.ArgumentParser(description="BMC-S local test server")
     parser.add_argument("--poll", type=float, default=2.0, help="poll interval in seconds")
-    parser.add_argument("--once", action="store_true", help="each worker claims at most one task, then exits")
-    parser.add_argument("--threads", type=int, default=1, help="number of concurrent BMC-S workers")
+    parser.add_argument("--once", action="store_true",
+                        help="each worker claims at most one task, then exits")
+    parser.add_argument("--threads", type=int, default=1,
+                        help="number of concurrent BMC-S workers (default: 1)")
     args = parser.parse_args()
+
     if args.poll < 0.2:
         parser.error("--poll must be at least 0.2 seconds")
     if args.threads < 1:
         parser.error("--threads must be at least 1")
+
     compatible = installed_compatible_modules()
     if not compatible:
         raise SystemExit("No compatible module implementation found in modules.json")
 
-    print(f"[BMC-S] Launching {args.threads} worker(s); poll interval: {args.poll}s")
+    stop_event = threading.Event()
     workers = []
+    log("manager", f"Launching {args.threads} worker(s); poll interval: {args.poll}s")
+
     for index in range(args.threads):
+        # Each worker represents a distinct logical BMC-S server.
         server_id = str(uuid.uuid4())
         thread = threading.Thread(
             target=worker,
-            args=(server_id, compatible, args.poll, args.once),
+            args=(server_id, compatible, args.poll, args.once, stop_event),
             name=f"BMC-S-{index + 1}",
             daemon=True
         )
@@ -188,7 +183,10 @@ def main():
         for thread in workers:
             thread.join()
     except KeyboardInterrupt:
-        print("\\n[BMC-S] Shutdown requested", flush=True)
+        log("manager", "Shutdown requested")
+        stop_event.set()
+        for thread in workers:
+            thread.join()
 
 
 if __name__ == "__main__":
