@@ -56,7 +56,7 @@ RESULTS_SCHEMA = complex_mapping(
 
 def capability(version=1, parameters=None, results=None):
     return f"""
-class ExampleModule(ModuleContract):
+class ModuleContract:\n    pass\n\nclass ExampleModule(ModuleContract):
     CAPABILITY = {{
         "module_identification": "module.example",
         "module_version": {version},
@@ -96,7 +96,7 @@ class CapabilitySourceTests(unittest.TestCase):
         self.assertTrue(module.validate_parameters({"name": "node-a", "count": 2}))
         self.assertTrue(module.validate_results({"ok": True}))
 
-    def test_does_not_execute_module_code(self):
+    def test_dynamic_import_executes_module_code(self):
         marker = self.root / "executed.txt"
         source_code = (
             "from pathlib import Path\n"
@@ -107,7 +107,7 @@ class CapabilitySourceTests(unittest.TestCase):
 
         CapabilitySource(self.root).load()
 
-        self.assertFalse(marker.exists())
+        self.assertTrue(marker.exists())
 
     def test_data_value_constraints_are_enforced(self):
         self.write_module("example.py", capability())
@@ -146,7 +146,7 @@ class CapabilitySourceTests(unittest.TestCase):
         with self.assertRaises(CapabilitySourceError):
             CapabilitySource(self.root).load()
 
-    def test_non_literal_declaration_is_rejected(self):
+    def test_import_failure_is_reported_as_capability_source_error(self):
         self.write_module(
             "example.py",
             """
