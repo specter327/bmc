@@ -197,7 +197,62 @@ BMC utilizará como referencias y componentes de su entorno de desarrollo:
 
 Su integración deberá respetar los contratos de BMC y la separación entre núcleo, interfaces y servicios. La adopción de estos componentes no elimina la necesidad de definir las responsabilidades específicas de BMC.
 
-## 9. Referencia arquitectónica
+## 9. Estructura del código de aplicación
+
+BMC-O y BMC-S mantendrán una estructura de código semejante. La nomenclatura concreta de los directorios y ejecutables distinguirá a cada aplicación:
+
+```text
+bmc-X/
+ bmc-x.py                 <- Entrypoint
+ launcher.py              <- Launcher
+ src/
+   app.py
+   interfaces/
+     cli.py
+     webgui.py
+     execution_parameters.py
+     api_client.py
+   services/
+     application/
+       instance/
+       storage/
+       ...
+     bmcx/
+       ...
+```
+
+Donde `X` representa `O` o `S`; por tanto, la estructura se materializa como `bmc-o/` y `bmc-s/`, con sus respectivos entrypoints `bmc-o.py` y `bmc-s.py`.
+
+### 9.1 Responsabilidad de los elementos principales
+
+- **Entrypoint (`bmc-x.py`):** punto de entrada ejecutable de la aplicación. Transfiere el control al launcher.
+- **Launcher (`launcher.py`):** coordina la preparación inicial y el mecanismo de arranque de la aplicación, delegando la composición en el núcleo.
+- **Application (`src/app.py`):** define la composición de la aplicación concreta y conecta el núcleo con sus interfaces y servicios.
+- **Interfaces (`src/interfaces/`):** agrupa los adaptadores de interacción. `cli.py`, `webgui.py`, `execution_parameters.py` y `api_client.py` son los módulos previstos para esas superficies; su presencia efectiva dependerá de la implementación de cada aplicación.
+- **Application services (`src/services/application/`):** agrupa servicios de infraestructura y ciclo de vida de la aplicación, por ejemplo los relacionados con instancia y almacenamiento.
+- **BMC-specific services (`src/services/bmcx/`):** agrupa los servicios propios de BMC-O o BMC-S que no pertenecen al conjunto genérico de servicios de aplicación.
+
+La estructura es una plantilla arquitectónica común, no una obligación de crear módulos vacíos ni de mantener idéntico el contenido de ambas aplicaciones. Los servicios y las interfaces se incorporarán según las responsabilidades reales de cada componente.
+
+### 9.2 Herencia del núcleo composicional
+
+El núcleo composicional de BMC-O y BMC-S tendrá como base **T-Shell Core**:
+
+- [T-Shell Core Library](https://github.com/specter327/t-shell-core-library)
+
+Esta herencia define la referencia para el mecanismo central de composición de aplicaciones, integración de plataformas y servicios, y administración de su contexto de ejecución. BMC conservará sus propias definiciones de aplicación y sus contratos específicos; la referencia no implica que todo el código de T-Shell Core se copie ni que todas sus capacidades se adopten automáticamente.
+
+### 9.3 Herencia de la estructura de aplicación
+
+La organización de la aplicación y la distribución de sus componentes tomarán como referencia **T-Shell Atlas y Echo**, dentro del entorno de desarrollo T-Shell:
+
+- [T-Shell Development — tests/11](https://github.com/specter327/t-shell-development/tree/main/tests/11/)
+- [Atlas](https://github.com/specter327/t-shell-development/tree/main/tests/11/atlas)
+- [Echo](https://github.com/specter327/t-shell-development/tree/main/tests/11/echo)
+
+Atlas y Echo se utilizan como referencias de estructura y organización arquitectónica. La adaptación a BMC debe respetar la separación entre entrypoint, launcher, aplicación, interfaces y servicios, sin asumir que las implementaciones o responsabilidades específicas de Atlas/Echo se trasladan literalmente a BMC.
+
+## 10. Referencia arquitectónica
 
 La referencia principal para esta composición es el desarrollo de T-Shell, particularmente Atlas y sus contratos de interfaz, servicios y ciclo de vida:
 
