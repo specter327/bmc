@@ -215,18 +215,41 @@ class CapabilitySource:
         current_path = self.repository_path
 
         if package_name not in sys.modules:
-            root_package = ModuleType(package_name)
-            root_package.__package__ = package_name
-            root_package.__path__ = [str(self.repository_path)]
-            root_package.__file__ = None
-            root_package.__spec__ = importlib.machinery.ModuleSpec(
-                package_name, loader=None, is_package=True
-            )
-            root_package.__spec__.submodule_search_locations = [
-                str(self.repository_path)
-            ]
-            sys.modules[package_name] = root_package
-            newly_loaded.append(package_name)
+            root_initializer = self.repository_path / "__init__.py"
+            if root_initializer.is_file():
+                root_spec = importlib.util.spec_from_file_location(
+                    package_name,
+                    root_initializer,
+                    submodule_search_locations=[str(self.repository_path)],
+                )
+                if root_spec is None or root_spec.loader is None:
+                    raise CapabilitySourceError(
+                        f"Cannot create package import specification for {root_initializer}"
+                    )
+                root_package = importlib.util.module_from_spec(root_spec)
+                sys.modules[package_name] = root_package
+                newly_loaded.append(package_name)
+                try:
+                    root_spec.loader.exec_module(root_package)
+                except Exception as exc:
+                    sys.modules.pop(package_name, None)
+                    newly_loaded.remove(package_name)
+                    raise CapabilitySourceError(
+                        f"Failed to import capability package {root_initializer}: {exc}"
+                    ) from exc
+            else:
+                root_package = ModuleType(package_name)
+                root_package.__package__ = package_name
+                root_package.__path__ = [str(self.repository_path)]
+                root_package.__file__ = None
+                root_package.__spec__ = importlib.machinery.ModuleSpec(
+                    package_name, loader=None, is_package=True
+                )
+                root_package.__spec__.submodule_search_locations = [
+                    str(self.repository_path)
+                ]
+                sys.modules[package_name] = root_package
+                newly_loaded.append(package_name)
 
         for part in package_parts:
             package_name = f"{package_name}.{part}"
@@ -311,6 +334,10 @@ class CapabilitySource:
         candidates: dict[str, CapabilityModule] = {}
         seen_versions: set[tuple[str, int]] = set()
         newly_loaded: list[str] = []
+        existing_package_modules = {
+            name for name in sys.modules
+            if name == self._package_name or name.startswith(f"{self._package_name}.")
+        }
 
         try:
             for source_path in sorted(self.repository_path.rglob("*.py")):
@@ -349,8 +376,13 @@ class CapabilitySource:
                     if current is None or module.module_version > current.module_version:
                         candidates[module.module_identification] = module
         except Exception:
-            for module_name in reversed(newly_loaded):
-                sys.modules.pop(module_name, None)
+            for module_name in tuple(sys.modules):
+                if (
+                    (module_name == self._package_name
+                     or module_name.startswith(f"{self._package_name}."))
+                    and module_name not in existing_package_modules
+                ):
+                    sys.modules.pop(module_name, None)
             raise
 
         self._modules = candidates
