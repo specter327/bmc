@@ -8,7 +8,19 @@ CapabilitySource descubre y valida contratos. No orquesta tareas ni ejecuta dire
 
 ## Contrato del módulo
 
-Una clase se considera candidata cuando su jerarquía de herencia contiene `ModuleContract` y declara un atributo de clase `CAPABILITY`.
+BMC define una clase base canónica en `src/module_contract.py`:
+
+```python
+from src.module_contract import ModuleContract
+```
+
+Una clase candidata debe cumplir simultáneamente estas condiciones:
+
+- Ser una subclase de esa clase base canónica (identidad de clase, no coincidencia de nombre).
+- Declarar `CAPABILITY` directamente en su propio cuerpo de clase.
+- Estar definida en el archivo Python que CapabilitySource está inspeccionando.
+
+Las clases importadas desde otros archivos no se vuelven a registrar desde el archivo consumidor. Un mismo archivo puede declarar varias clases candidatas, cada una con su propia identificación y versión.
 
 La declaración contiene:
 
@@ -21,7 +33,7 @@ La declaración contiene:
 Ejemplo conceptual:
 
 ```python
-from bmc.module_contract import ModuleContract
+from src.module_contract import ModuleContract
 
 class ExampleModule(ModuleContract):
     CAPABILITY = {
@@ -37,8 +49,6 @@ class ExampleModule(ModuleContract):
         },
     }
 ```
-
-La ruta de importación de `ModuleContract` del ejemplo es ilustrativa; cada módulo debe utilizar la ubicación real de la clase base definida por BMC.
 
 ## Integración con DataValue
 
@@ -61,13 +71,17 @@ Las respuestas externas deben publicar la representación serializada de los esq
 
 ## Descubrimiento dinámico
 
-1. CapabilitySource recorre los archivos Python del directorio configurado.
-2. Cada archivo candidato se carga mediante `importlib`.
-3. La importación ejecuta el código de nivel de módulo conforme al comportamiento normal de Python.
-4. CapabilitySource inspecciona las clases expuestas por el módulo importado.
-5. Identifica las clases derivadas de `ModuleContract` que declaran `CAPABILITY`.
-6. Valida los metadatos y reconstruye los esquemas DataValue.
-7. Incorpora al catálogo la versión numéricamente más alta de cada identificación.
+1. CapabilitySource recorre recursivamente los archivos `.py` del directorio configurado, excluyendo `__pycache__` y los archivos `__init__.py` como candidatos directos.
+2. Los directorios se cargan como paquetes bajo un espacio de nombres privado asociado a la ruta del repositorio.
+3. Si un subdirectorio contiene `__init__.py`, su inicializador se ejecuta como parte de la importación del paquete.
+4. Cada archivo candidato se carga mediante `importlib`.
+5. Los imports relativos dentro de los paquetes del repositorio se resuelven dentro de ese espacio de nombres.
+6. CapabilitySource inspecciona únicamente las clases definidas por el archivo cargado, no las clases que este importa.
+7. Identifica las subclases de la clase base canónica `ModuleContract` que declaran `CAPABILITY`.
+8. Valida los metadatos y reconstruye los esquemas DataValue.
+9. Incorpora al catálogo la versión numéricamente más alta de cada identificación.
+
+Los módulos importados correctamente se conservan en `sys.modules` y se reutilizan en llamadas posteriores a `load()`; no se vuelven a ejecutar sus efectos de importación en cada carga. Los cambios en el código de los módulos requieren reiniciar el proceso para que se importen las nuevas versiones. Si una carga falla, CapabilitySource retira de `sys.modules` los paquetes y módulos que esa carga alcanzó a incorporar.
 
 Los módulos que no declaren clases candidatas se ignoran. Los errores de importación o de validación se reportan como `CapabilitySourceError`.
 
@@ -75,7 +89,7 @@ Los módulos que no declaren clases candidatas se ignoran. Los errores de import
 
 La importación dinámica ejecuta código. Por tanto, el directorio configurado debe contener exclusivamente módulos de confianza, instalados y controlados por el despliegue de BMC. No debe tratarse como un mecanismo para importar código arbitrario proporcionado por clientes o agentes.
 
-La importación dinámica no constituye un sandbox ni aísla efectos secundarios. Si se requiere ejecutar código no confiable, debe hacerse fuera del proceso de CapabilitySource, mediante un mecanismo de aislamiento diseñado para ello.
+La importación dinámica no constituye un sandbox ni aísla efectos secundarios. Los inicializadores de paquetes también pueden ejecutarse. Si se requiere ejecutar código no confiable, debe hacerse fuera del proceso de CapabilitySource, mediante un mecanismo de aislamiento diseñado para ello.
 
 ## Identidad y versiones
 
