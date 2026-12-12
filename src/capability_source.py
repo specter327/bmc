@@ -55,7 +55,7 @@ def _restore_schema(declaration: Mapping[str, Any], label: str):
             )
     except CapabilitySourceError:
         raise
-    except (TypeError, ValueError, DataValueException) as exc:
+    except (KeyError, TypeError, ValueError, DataValueException) as exc:
         raise CapabilitySourceError(f"Invalid DataValue schema for {label}: {exc}") from exc
 
     if schema.data_class is not True:
