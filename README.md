@@ -21,3 +21,5 @@ La matriz de compatibilidad del proyecto está definida en [docs/compatibility.m
 ## Arquitectura de aplicación e interfaces
 
 La composición prevista de BMC-O y BMC-S, sus interfaces, parámetros de ejecución y ciclos de vida se documentan en [docs/application-architecture.md](docs/application-architecture.md).
+
+La estructura de código de BMC-O y BMC-S y sus referencias de composición se describen en [docs/application-architecture.md](docs/application-architecture.md).
