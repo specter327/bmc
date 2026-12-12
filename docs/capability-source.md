@@ -73,7 +73,7 @@ Las respuestas externas deben publicar la representación serializada de los esq
 
 1. CapabilitySource recorre recursivamente los archivos `.py` del directorio configurado, excluyendo `__pycache__` y los archivos `__init__.py` como candidatos directos.
 2. Los directorios se cargan como paquetes bajo un espacio de nombres privado asociado a la ruta del repositorio.
-3. Si un subdirectorio contiene `__init__.py`, su inicializador se ejecuta como parte de la importación del paquete.
+3. Si el directorio raíz o un subdirectorio contiene `__init__.py`, su inicializador se ejecuta como parte de la importación del paquete.
 4. Cada archivo candidato se carga mediante `importlib`.
 5. Los imports relativos dentro de los paquetes del repositorio se resuelven dentro de ese espacio de nombres.
 6. CapabilitySource inspecciona únicamente las clases definidas por el archivo cargado, no las clases que este importa.
