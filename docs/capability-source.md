@@ -76,7 +76,7 @@ class ExampleModule(ModuleContract):
     }
 ```
 
-El ejemplo abrevia el esquema de resultados; en una declaración real, ambos esquemas deben estar completos y ser válidos para DataValue.
+El ejemplo muestra un esquema compuesto para parámetros y un esquema primitivo para resultados. Ambos son representaciones literales válidas para reconstrucción mediante DataValue.
 
 ## Integración con DataValue
 
