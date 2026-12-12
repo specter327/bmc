@@ -92,7 +92,7 @@ class CapabilityModule:
     ) -> "CapabilityModule":
         if not isinstance(declaration, dict):
             raise CapabilitySourceError(
-                f"CAPABILITY in {source_path} must be a literal dictionary"
+                f"CAPABILITY in {source_path} must be a dictionary"
             )
 
         required = (
