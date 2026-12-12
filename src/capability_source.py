@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from datavalue import ComplexData, PrimitiveData
 from datavalue.exceptions import DataValueException
 
-from src.module_contract import ModuleContract
+from .module_contract import ModuleContract
 
 
 class CapabilitySourceError(ValueError):
@@ -194,7 +194,6 @@ class CapabilitySource:
         digest = hashlib.sha256(str(self.repository_path).encode("utf-8")).hexdigest()[:16]
         self._package_name = f"_bmc_capability_repo_{digest}"
         self._modules: dict[str, CapabilityModule] = {}
-        self._loaded_module_names: set[str] = set()
 
     @property
     def modules(self) -> tuple[CapabilityModule, ...]:
@@ -355,7 +354,6 @@ class CapabilitySource:
             raise
 
         self._modules = candidates
-        self._loaded_module_names.update(newly_loaded)
         return self.modules
 
     def get(self, module_identification: str) -> CapabilityModule | None:
