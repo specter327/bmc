@@ -1,0 +1,10 @@
+{
+  "modules": [
+    {
+      "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7",
+      "module_name": "HTTP GET",
+      "module_version": 1,
+      "description": "Performs a bounded HTTP GET against the local test service."
+    }
+  ]
+}
