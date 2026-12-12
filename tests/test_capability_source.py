@@ -5,16 +5,66 @@ from pathlib import Path
 from src.capability_source import CapabilitySource, CapabilitySourceError
 
 
-DECLARATION = """
-class ExampleModule(ModuleContract):
-    CAPABILITY = {
-        "module_identification": "module.example",
-        "module_version": 1,
-        "module_name": "Example",
-        "module_description": "Static test capability",
-        "parameters": {"type": "object", "properties": {"value": {"type": "string"}}},
-        "results": {"type": "object", "properties": {"ok": {"type": "boolean"}}},
+def primitive(data_type, *, name, description=None, minimum_size=None,
+              minimum_length=None):
+    return {
+        "DATA_TYPE": data_type,
+        "VALUE": None,
+        "NAME": name,
+        "DESCRIPTION": description,
+        "MAXIMUM_LENGTH": None,
+        "MINIMUM_LENGTH": minimum_length,
+        "MAXIMUM_SIZE": None,
+        "MINIMUM_SIZE": minimum_size,
+        "POSSIBLE_VALUES": None,
+        "REGULAR_EXPRESSION": None,
+        "DATA_CLASS": True,
+        "__type__": "PrimitiveData",
     }
+
+
+def complex_mapping(fields, *, name):
+    return {
+        "DATA_TYPE": "dict",
+        "NAME": name,
+        "DESCRIPTION": None,
+        "VALUE": None,
+        "MAXIMUM_LENGTH": None,
+        "MINIMUM_LENGTH": None,
+        "POSSIBLE_VALUES": {
+            key: {"__type__": "PrimitiveData", "content": schema}
+            for key, schema in fields.items()
+        },
+        "DATA_CLASS": True,
+        "VALIDATION_MODE": "any",
+        "__type__": "ComplexData",
+    }
+
+
+PARAMETERS_SCHEMA = complex_mapping(
+    {
+        "name": primitive("str", name="Name", minimum_length=1),
+        "count": primitive("int", name="Count", minimum_size=1),
+    },
+    name="Parameters",
+)
+RESULTS_SCHEMA = complex_mapping(
+    {"ok": primitive("bool", name="Success")},
+    name="Results",
+)
+
+
+def capability(version=1, parameters=None, results=None):
+    return f"""
+class ExampleModule(ModuleContract):
+    CAPABILITY = {{
+        "module_identification": "module.example",
+        "module_version": {version},
+        "module_name": "Example",
+        "module_description": "DataValue-backed test capability",
+        "parameters": {parameters if parameters is not None else PARAMETERS_SCHEMA!r},
+        "results": {results if results is not None else RESULTS_SCHEMA!r},
+    }}
 """
 
 
@@ -32,23 +82,26 @@ class CapabilitySourceTests(unittest.TestCase):
         path.write_text(source, encoding="utf-8")
         return path
 
-    def test_discovers_literal_class_declaration_without_importing(self):
-        path = self.write_module("example.py", DECLARATION)
+    def test_discovers_literal_declaration_and_restores_datavalue_schemas(self):
+        path = self.write_module("example.py", capability())
         source = CapabilitySource(self.root)
 
         modules = source.load()
 
         self.assertEqual(len(modules), 1)
-        self.assertEqual(modules[0].module_identification, "module.example")
-        self.assertEqual(modules[0].module_version, 1)
-        self.assertEqual(modules[0].source_path, str(path))
+        module = modules[0]
+        self.assertEqual(module.module_identification, "module.example")
+        self.assertEqual(module.module_version, 1)
+        self.assertEqual(module.source_path, str(path))
+        self.assertTrue(module.validate_parameters({"name": "node-a", "count": 2}))
+        self.assertTrue(module.validate_results({"ok": True}))
 
     def test_does_not_execute_module_code(self):
         marker = self.root / "executed.txt"
         source_code = (
             "from pathlib import Path\n"
             f"Path({str(marker)!r}).write_text('executed')\n"
-            + DECLARATION
+            + capability()
         )
         self.write_module("side_effect.py", source_code)
 
@@ -56,16 +109,27 @@ class CapabilitySourceTests(unittest.TestCase):
 
         self.assertFalse(marker.exists())
 
+    def test_data_value_constraints_are_enforced(self):
+        self.write_module("example.py", capability())
+        module = CapabilitySource(self.root).load()[0]
+
+        self.assertFalse(module.validate_parameters({"name": "", "count": 2}))
+        self.assertFalse(module.validate_parameters({"name": "node-a", "count": 0}))
+        self.assertFalse(module.validate_results({"ok": "yes"}))
+
+    def test_root_mapping_requires_exact_keys(self):
+        self.write_module("example.py", capability())
+        module = CapabilitySource(self.root).load()[0]
+
+        self.assertFalse(
+            module.validate_parameters({"name": "node-a", "count": 2, "extra": True})
+        )
+        self.assertFalse(module.validate_parameters({"name": "node-a"}))
+
     def test_only_highest_version_is_exposed(self):
-        self.write_module("v1.py", DECLARATION)
-        self.write_module(
-            "v3.py",
-            DECLARATION.replace('"module_version": 1', '"module_version": 3'),
-        )
-        self.write_module(
-            "v2.py",
-            DECLARATION.replace('"module_version": 1', '"module_version": 2'),
-        )
+        self.write_module("v1.py", capability(1))
+        self.write_module("v3.py", capability(3))
+        self.write_module("v2.py", capability(2))
 
         source = CapabilitySource(self.root)
         source.load()
@@ -75,41 +139,58 @@ class CapabilitySourceTests(unittest.TestCase):
         self.assertTrue(source.is_compatible("module.example", 3))
 
     def test_duplicate_identity_and_version_is_rejected_even_if_lower(self):
-        self.write_module("v3.py", DECLARATION.replace('"module_version": 1', '"module_version": 3'))
-        self.write_module("v2a.py", DECLARATION.replace('"module_version": 1', '"module_version": 2'))
-        self.write_module("v2b.py", DECLARATION.replace('"module_version": 1', '"module_version": 2'))
+        self.write_module("v3.py", capability(3))
+        self.write_module("v2a.py", capability(2))
+        self.write_module("v2b.py", capability(2))
 
         with self.assertRaises(CapabilitySourceError):
             CapabilitySource(self.root).load()
 
     def test_non_literal_declaration_is_rejected(self):
-        source_code = """
+        self.write_module(
+            "example.py",
+            """
 class ExampleModule(ModuleContract):
     CAPABILITY = build_capability()
-"""
-        self.write_module("example.py", source_code)
+""",
+        )
 
         with self.assertRaises(CapabilitySourceError):
             CapabilitySource(self.root).load()
 
     def test_invalid_version_is_rejected(self):
-        source_code = DECLARATION.replace('"module_version": 1', '"module_version": True')
-        self.write_module("example.py", source_code)
+        self.write_module("example.py", capability("True"))
+
+        with self.assertRaises(CapabilitySourceError):
+            CapabilitySource(self.root).load()
+
+    def test_non_datavalue_schema_is_rejected(self):
+        self.write_module(
+            "example.py",
+            capability(parameters={"type": "object", "properties": {}}),
+        )
+
+        with self.assertRaises(CapabilitySourceError):
+            CapabilitySource(self.root).load()
+
+    def test_schema_must_be_in_template_mode(self):
+        schema = dict(PARAMETERS_SCHEMA)
+        schema["DATA_CLASS"] = False
+        self.write_module("example.py", capability(parameters=schema))
 
         with self.assertRaises(CapabilitySourceError):
             CapabilitySource(self.root).load()
 
     def test_contract_metadata_is_immutable(self):
-        source = CapabilitySource(self.root)
-        self.write_module("example.py", DECLARATION)
-        module = source.load()[0]
+        self.write_module("example.py", capability())
+        module = CapabilitySource(self.root).load()[0]
 
         with self.assertRaises(TypeError):
-            module.parameters["type"] = "changed"
+            module.parameters["DATA_TYPE"] = "list"
 
         exported = module.to_dict()
-        exported["parameters"]["type"] = "changed"
-        self.assertEqual(source.get("module.example").parameters["type"], "object")
+        exported["parameters"]["DATA_TYPE"] = "list"
+        self.assertEqual(module.parameters["DATA_TYPE"], "dict")
 
     def test_unknown_module_is_not_compatible(self):
         source = CapabilitySource(self.root)
