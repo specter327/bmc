@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from pathlib import Path
 import uuid
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -53,7 +54,7 @@ def main():
         parser.error("port, interval or timeout is outside its valid range")
 
     base_url = f"http://{args.orchestrator}:{args.port}"
-    source = CapabilitySource("src/modules")
+    source = CapabilitySource(Path(__file__).resolve().parent / "src" / "modules")
     source.load()
     capability = source.get(MODULE_IDENTIFICATION)
     if capability is None or capability.module_version != MODULE_VERSION:
