@@ -45,7 +45,7 @@ export BMC_KNOWLEDGE_DB_PASSWORD="obtener-desde-un-gestor-de-secretos"
 - `bmc_entity_profiles`: identidad, rol, perfil JSONB y fecha de actualización.
 - `bmc_audit_events`: actor, acción, detalles JSONB y fecha de creación.
 
-El usuario de base de datos necesita permisos DDL para la inicialización. En despliegues administrados, puede ejecutarse durante una etapa de migración con credenciales separadas; la cuenta de aplicación puede operar después con permisos DML mínimos.
+La inicialización requiere permisos DDL. En despliegues administrados, debe ejecutarse durante una etapa de preparación con credenciales separadas; la cuenta de ejecución no necesita conservar privilegios DDL. Para `bmc_audit_events`, la cuenta usada por la aplicación debe limitarse a `INSERT` y, si necesita consultar auditoría, `SELECT`. No debe recibir `UPDATE`, `DELETE` ni permisos para alterar o eliminar la tabla. Esta restricción debe imponerse en PostgreSQL: la API de Python por sí sola no garantiza inmutabilidad frente a otros clientes con privilegios.
 
 ## Uso
 
@@ -68,7 +68,7 @@ knowledge.record_audit_event(
 )
 ```
 
-Cada operación abre una conexión independiente. Las consultas usan parámetros SQL; los documentos se almacenan como JSONB. Los errores de conexión y persistencia se presentan como `KnowledgeSourceError`.
+Cada operación abre una conexión independiente. Las consultas usan parámetros SQL; los documentos se almacenan como JSONB. Los errores de conexión y persistencia se presentan como `KnowledgeSourceError`. La configuración oculta la contraseña en su representación (`repr`) para reducir el riesgo de exposición accidental en diagnósticos o logs.
 
 ## Separación de componentes
 
