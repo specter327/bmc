@@ -263,6 +263,17 @@ class ExampleModule(ModuleContract):
         with self.assertRaises(CapabilitySourceError):
             CapabilitySource(self.root).load()
 
+    def test_malformed_nested_datavalue_schema_is_wrapped(self):
+        schema = dict(PARAMETERS_SCHEMA)
+        schema["POSSIBLE_VALUES"] = dict(schema["POSSIBLE_VALUES"])
+        schema["POSSIBLE_VALUES"]["name"] = {
+            "__type__": "PrimitiveData"
+        }
+        self.write_module("example.py", capability(parameters=schema))
+
+        with self.assertRaisesRegex(CapabilitySourceError, "Invalid DataValue schema"):
+            CapabilitySource(self.root).load()
+
     def test_contract_metadata_is_immutable(self):
         self.write_module("example.py", capability())
         module = CapabilitySource(self.root).load()[0]
