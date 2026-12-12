@@ -1,133 +1,90 @@
-# Operacion: GET
-# Descripcion: Realiza una solicitud del protocolo: HTTP, mediante el metodo: GET, sobre una conexion: TCP, al destino indicado.
-# Parametros:
-#   1. Protocolo: HTTP/HTTPS | str
-#   2. Direccion: IPv4/IPv6/DNS | str
-#   3. Puerto: 0-65535 | int
-#   4. Recurso: ruta (p. Ej: /index.html | /app/resource.iso) | str
-# Resultados:
-#   1. Codigo de estado en respuesta | int
-#   2. Respuesta recibida | str
+"""Bounded HTTP GET capability used by the authorized tethering test."""
+from __future__ import annotations
 
-from datavalue import PrimitiveData, ComplexData, ValidationMode
-from ..contracts import *
-import requests
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-# Datos primitivos
-protocol = PrimitiveData(
-	data_type=str,
-	value=None,
-	name="Protocol",
-	description="Application protocol to interact",
-	possible_values=("HTTP", "HTTPS"),
-	data_class=True
+from datavalue import ComplexData, PrimitiveData, ValidationMode
+from src.module_contract import ModuleContract
+
+TARGET_ADDRESS = "10.202.154.93"
+TARGET_PORT = 8080
+TARGET_RESOURCE = "/api/v1/instance/status"
+REQUEST_TIMEOUT = 5.0
+MAX_RESPONSE_BYTES = 64 * 1024
+
+
+def _primitive(data_type, name, description, **kwargs):
+    return PrimitiveData(
+        data_type=data_type, value=None, name=name,
+        description=description, data_class=True, **kwargs
+    )
+
+
+_PARAMETERS = ComplexData(
+    data_type=dict, value=None, name="Get parameters",
+    description="Parameters for the fixed BMC test HTTP endpoint",
+    possible_values={
+        "protocol": _primitive(str, "Protocol", "HTTP only", possible_values=("HTTP",)),
+        "address": _primitive(str, "Address", "Fixed authorized test host", possible_values=(TARGET_ADDRESS,)),
+        "port": _primitive(int, "Port", "Fixed test port", minimum_size=TARGET_PORT, maximum_size=TARGET_PORT),
+        "resource": _primitive(str, "Resource", "Fixed test resource", possible_values=(TARGET_RESOURCE,)),
+    },
+    validation_mode=ValidationMode.ALL, data_class=True,
+)
+_RESULTS = ComplexData(
+    data_type=dict, value=None, name="Get results",
+    description="HTTP status and bounded response body",
+    possible_values={
+        "status_code": _primitive(int, "Status code", "HTTP response status", minimum_size=100, maximum_size=599),
+        "response": _primitive(str, "Response", "Response body, limited to 64 KiB"),
+    },
+    validation_mode=ValidationMode.ALL, data_class=True,
 )
 
-address = PrimitiveData(
-	data_type=str,
-	value=None,
-	name="Address",
-	description="Address to connect",
-	#regular_expression="...", Necesitamos colocar una expresion regular que cumpla con: IPv4, IPv6, o DNS
-	data_class=True
-)
 
-port = PrimitiveData(
-	data_type=int,
-	value=None,
-	name="Port",
-	description="Port to connect",
-	maximum_size=65535,
-	minimum_size=1,
-	data_class=True
-)
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
-resource = PrimitiveData(
-	data_type=str,
-	value=None,
-	name="Resource",
-	description="Resource description to request",
-	data_class=True
-)
 
-response_status_code = PrimitiveData(
-	data_type=int,
-	value=None,
-	name="Response status code",
-	description="Response status code returned from the target",
-	data_class=True	
-)
-
-response_text = PrimitiveData(
-	data_type=str,
-	value=None,
-	name="Response text",
-	description="Response text returned from the target",
-	data_class=True
-)
-
-# Parametros
-GetParameters = ComplexData(
-	data_type=dict,
-	value=None,
-	name="Parameters",
-	description="Operation parameters",
-	possible_values={
-		"protocol":protocol,
-		"address":address,
-		"port":port,
-		"resource":resource
-	},
-	validation_mode=ValidationMode.ANY,
-	data_class=True
-)
-
-GetResults = ComplexData(
-	data_type=dict,
-	value=None,
-	name="Results",
-	description="Operation results",
-	possible_values={
-		"status_code":response_status_code,
-		"response":response_text
-	},
-	validation_mode=ValidationMode.ANY,
-	data_class=True
-)
-
-# Modulo
 class GetModule(ModuleContract):
-	MODULE_IDENTIFICATION = "01a26964-892f-7be8-b532-3d64f20b6ad7"
+    CAPABILITY = {
+        "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7",
+        "module_version": 1,
+        "module_name": "HTTP GET",
+        "module_description": "Performs a bounded HTTP GET against the fixed local test service.",
+        "parameters": _PARAMETERS.to_dict(),
+        "results": _RESULTS.to_dict(),
+    }
 
-	@property
-	def module_identification(self):
-		return self.MODULE_IDENTIFICATION
-	
-	def verify_parameters(self, parameters):
-		try:
-			GetParameters.validate(parameters)
-			return True
-		except:
-			return False
+    def execute(self, parameters):
+        if not self.verify_parameters(parameters):
+            raise ValueError("Invalid GetModule parameters")
+        url = f"http://{TARGET_ADDRESS}:{TARGET_PORT}{TARGET_RESOURCE}"
+        request = Request(url, method="GET", headers={"Accept": "application/json, text/plain"})
+        opener = build_opener(_NoRedirect)
+        try:
+            with opener.open(request, timeout=REQUEST_TIMEOUT) as response:
+                body = response.read(MAX_RESPONSE_BYTES + 1)
+                status = response.status
+        except HTTPError as exc:
+            body = exc.read(MAX_RESPONSE_BYTES + 1)
+            status = exc.code
+        except (URLError, TimeoutError, OSError) as exc:
+            raise RuntimeError(f"Test endpoint request failed: {exc}") from exc
+        if len(body) > MAX_RESPONSE_BYTES:
+            raise ValueError("Test endpoint response exceeds 64 KiB")
+        return {"status_code": int(status), "response": body.decode("utf-8", errors="replace")}
 
-	def verify_results(self, results):
-		try:
-			GetResults.validate(results)
-			return True
-		except:
-			return False
+    def verify_parameters(self, parameters):
+        try:
+            return bool(_PARAMETERS.validate(parameters))
+        except (TypeError, ValueError):
+            return False
 
-	def execute(self, parameters):
-		protocol = parameters.get("protocol").lower()
-		address = parameters.get("address").lower()
-		port = parameters.get("port")
-		resource = parameters.get("resource")
-
-		response = requests.get(
-			url=f"{protocol}://{address}:{port}/{resource}"
-		)
-
-		return {
-			"status_code":response.status_code,
-			"response":response.text
-		}
+    def verify_results(self, results):
+        try:
+            return bool(_RESULTS.validate(results))
+        except (TypeError, ValueError):
+            return False

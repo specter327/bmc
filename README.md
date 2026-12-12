@@ -25,7 +25,7 @@ La composición prevista de BMC-O y BMC-S, sus interfaces, parámetros de ejecuc
 
 ## Conexión de prueba entre dispositivos
 
-La primera prueba utiliza una dirección fija para BMC-O sobre USB tethering. BMC-O escucha en `0.0.0.0:12221` y BMC-S apunta a `http://10.202.154.93:12221`. El proceso BMC-S permanece activo y monitoriza periódicamente la disponibilidad de BMC-O. Consulta [docs/discovery.md](docs/discovery.md) para los detalles y parámetros de ejecución.
+La primera prueba utiliza una dirección fija para BMC-O sobre USB tethering. BMC-O escucha en `0.0.0.0:12221` y BMC-S apunta a `http://10.202.154.93:12221`. BMC-S reclama y ejecuta tareas compatibles mediante los módulos instalados localmente. BMC-O valida, registra y asigna tareas, pero no ejecuta módulos. Consulta [docs/discovery.md](docs/discovery.md) para el flujo de prueba GetModule.
 
 ## Configuración de KnowledgeSource
 
