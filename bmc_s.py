@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import http.client
 import json
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -15,7 +16,6 @@ from urllib.error import HTTPError, URLError
 ORCHESTRATOR = "127.0.0.1"
 ORCHESTRATOR_PORT = 12221
 MODULES_FILE = Path(__file__).with_name("modules.json")
-SERVER_ID = str(uuid.uuid4())
 MAX_RESPONSE = 64 * 1024
 
 # Installed implementations. An entry is executable only when its version
@@ -88,22 +88,25 @@ def execute_http_get(parameters: dict) -> dict:
         connection.close()
 
 
-def run_once(compatible):
+def run_once(compatible, server_id):
     for module_id, implementation in compatible.items():
         definition = REPOSITORY[module_id]
         claim = {
             "module_identification": module_id,
             "module_version": definition["module_version"],
-            "server_identification": SERVER_ID
+            "server_identification": server_id
         }
         status, task = api("POST", "/api/v1/tasks/claim", claim)
         if status == 204:
             continue
         if status != 200:
-            print(f"[BMC-S] Claim rejected: HTTP {status}: {task}")
+            print(f"[BMC-S:{server_id}] Claim rejected: HTTP {status}: {task}")
             continue
         task_id = task["task_identification"]
-        print(f"[BMC-S] Executing {task_id} using {module_id}@{definition['module_version']}")
+        print(
+            f"[BMC-S:{server_id}] Executing {task_id} using "
+            f"{module_id}@{definition['module_version']}"
+        )
         try:
             if implementation["execute"] == "http_get":
                 results = execute_http_get(task["parameters"])
@@ -111,35 +114,79 @@ def run_once(compatible):
                 raise RuntimeError("No implementation registered")
         except Exception as exc:
             results = {"error": str(exc)}
-        finish = {"server_identification": SERVER_ID, "results": results}
-        finish_status, finished = api("POST", f"/api/v1/tasks/{task_id}/finish", finish)
-        print(f"[BMC-S] Completion HTTP {finish_status}: {json.dumps(finished, ensure_ascii=False)}")
+        finish = {"server_identification": server_id, "results": results}
+        finish_status, finished = api(
+            "POST", f"/api/v1/tasks/{task_id}/finish", finish
+        )
+        print(
+            f"[BMC-S:{server_id}] Completion HTTP {finish_status}: "
+            f"{json.dumps(finished, ensure_ascii=False)}"
+        )
         return True
     return False
+
+
+def worker(server_id, compatible, poll_interval, once, stop_event):
+    print(f"[BMC-S:{server_id}] Worker started")
+    while not stop_event.is_set():
+        try:
+            worked = run_once(compatible, server_id)
+        except RuntimeError as exc:
+            print(f"[BMC-S:{server_id}] {exc}")
+            worked = False
+        if once:
+            break
+        if not worked:
+            stop_event.wait(poll_interval)
+    print(f"[BMC-S:{server_id}] Worker stopped")
 
 
 def main():
     parser = argparse.ArgumentParser(description="BMC-S local test server")
     parser.add_argument("--poll", type=float, default=2.0, help="poll interval in seconds")
-    parser.add_argument("--once", action="store_true", help="claim at most one task, then exit")
+    parser.add_argument("--once", action="store_true", help="each worker claims at most one task, then exits")
+    parser.add_argument(
+        "--threads", type=int, default=1,
+        help="number of concurrent BMC-S worker instances (default: 1)"
+    )
     args = parser.parse_args()
     if args.poll < 0.2:
         parser.error("--poll must be at least 0.2 seconds")
+    if args.threads < 1:
+        parser.error("--threads must be at least 1")
+
     compatible = installed_compatible_modules()
-    print(f"[BMC-S] Server identification: {SERVER_ID}")
+    print(f"[BMC-S] Worker instances: {args.threads}")
     print(f"[BMC-S] Compatible installed modules: {len(compatible)}")
     if not compatible:
         raise SystemExit("No compatible module implementation found in modules.json")
-    while True:
-        try:
-            worked = run_once(compatible)
-        except RuntimeError as exc:
-            print(f"[BMC-S] {exc}")
-            worked = False
+
+    stop_event = threading.Event()
+    workers = []
+    for index in range(args.threads):
+        server_id = str(uuid.uuid4())
+        thread = threading.Thread(
+            target=worker,
+            args=(server_id, compatible, args.poll, args.once, stop_event),
+            name=f"bmc-s-{index + 1}",
+            daemon=True
+        )
+        workers.append(thread)
+        thread.start()
+
+    try:
         if args.once:
-            break
-        if not worked:
-            time.sleep(args.poll)
+            for thread in workers:
+                thread.join()
+        else:
+            while any(thread.is_alive() for thread in workers):
+                for thread in workers:
+                    thread.join(timeout=0.5)
+    except KeyboardInterrupt:
+        print("\n[BMC-S] Shutdown requested")
+        stop_event.set()
+        for thread in workers:
+            thread.join()
 
 
 if __name__ == "__main__":
