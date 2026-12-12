@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
-ORCHESTRATOR = "127.0.0.1"
+ORCHESTRATOR = "10.202.154.93"
 ORCHESTRATOR_PORT = 12221
 MODULES_FILE = Path(__file__).with_name("modules.json")
 MAX_RESPONSE = 64 * 1024
