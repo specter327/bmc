@@ -56,7 +56,10 @@ RESULTS_SCHEMA = complex_mapping(
 
 def capability(version=1, parameters=None, results=None):
     return f"""
-class ModuleContract:\n    pass\n\nclass ExampleModule(ModuleContract):
+class ModuleContract:
+    pass
+
+class ExampleModule(ModuleContract):
     CAPABILITY = {{
         "module_identification": "module.example",
         "module_version": {version},
