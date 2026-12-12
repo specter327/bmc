@@ -43,7 +43,7 @@ class OperativeSystem(str, Enum):
     LINUX = "GNU/LINUX"
     TERMUX = "TERMUX"
     MAC = "MACOS"
-    OTHER = "OTHER"
+    UNKNOWN = "UNKNOWN"
 
 
 @dataclass(frozen=True)
@@ -73,9 +73,9 @@ class SoftwareProfile:
 
 @dataclass(frozen=True)
 class HardwareProfile:
-    ram_bytes: typing.Optional[int]
-    cpu: typing.Optional[str] = None
-    gpu: typing.Optional[str] = None
+    ram_bytes: typing.Union[int, str]
+    cpu: str = "UNKNOWN"
+    gpu: str = "UNKNOWN"
 
     def to_dict(self) -> dict:
         return {"ram_bytes": self.ram_bytes, "cpu": self.cpu, "gpu": self.gpu}
@@ -83,9 +83,9 @@ class HardwareProfile:
     @classmethod
     def from_dict(cls, data: dict) -> "HardwareProfile":
         ram = data.get("ram_bytes")
-        if ram is not None and (not isinstance(ram, int) or ram < 0):
-            raise ValueError("ram_bytes must be a non-negative integer or null")
-        return cls(ram_bytes=ram, cpu=data.get("cpu"), gpu=data.get("gpu"))
+        if ram != "UNKNOWN" and (type(ram) is not int or ram < 0):
+            raise ValueError("ram_bytes must be a non-negative integer or UNKNOWN")
+        return cls(ram_bytes=ram, cpu=data.get("cpu", "UNKNOWN"), gpu=data.get("gpu", "UNKNOWN"))
 
 
 @dataclass(frozen=True)
