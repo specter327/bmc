@@ -9,6 +9,7 @@ BMC es un proyecto de software modular con una arquitectura centralizada.
 - **BMC-O (Orchestrator):** componente de orquestación.
 - **BMC-S (Server):** componente servidor.
 - **CapabilitySource:** catálogo autoritativo que descubre metadatos y contratos mediante análisis estático del código Python. Consulta [docs/capability-source.md](docs/capability-source.md).
+- **KnowledgeSource:** adaptador PostgreSQL para persistencia explícita de perfiles de entidades y auditoría. Consulta [docs/knowledge-source.md](docs/knowledge-source.md).
 
 ## Objetivo de compatibilidad
 
@@ -17,3 +18,15 @@ La matriz de compatibilidad del proyecto está definida en [docs/compatibility.m
 - **BMC-O:** GNU/Linux, distribución Ubuntu.
 - **BMC-S:** Windows, GNU/Linux, macOS y Termux.
 - **Estado actual de BMC-S:** Termux y GNU/Linux.
+
+## Configuración de KnowledgeSource
+
+Instalar dependencias:
+
+```sh
+python -m pip install -r requirements.txt
+```
+
+Configurar las variables `BMC_KNOWLEDGE_DB_HOST`, `BMC_KNOWLEDGE_DB_PORT`, `BMC_KNOWLEDGE_DB_USER`, `BMC_KNOWLEDGE_DB_NAME` y `BMC_KNOWLEDGE_DB_PASSWORD`. La conexión requiere TLS con validación de certificado. La contraseña debe inyectarse desde un gestor de secretos; no debe guardarse en el repositorio.
+
+KnowledgeSource solo persiste perfiles y eventos que el llamador le entrega expresamente. No recolecta ni transmite datos automáticamente y no gestiona tareas. Detalles: [docs/knowledge-source.md](docs/knowledge-source.md).
