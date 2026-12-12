@@ -16,7 +16,7 @@ El servidor HTTP de prueba escucha en `0.0.0.0:12221`, es decir, en todas las in
 
 El firewall del computador debe permitir conexiones TCP entrantes al puerto `12221` desde la red de tethering. Como el servidor escucha en todas las interfaces, el despliegue debe restringir el acceso mediante firewall.
 
-## BMC-S
+## BMC-S: monitor persistente
 
 El cliente utiliza como endpoint fijo:
 
@@ -24,10 +24,25 @@ El cliente utiliza como endpoint fijo:
 http://10.202.154.93:12221
 ```
 
-Puede comprobar la conectividad consultando `GET /api/v1/health`. La configuración fija evita depender de broadcast, enumeración de interfaces o secretos compartidos para descubrimiento.
+Al ejecutarse, `bmc_s.py` permanece activo y consulta periódicamente `GET /api/v1/health`. Si BMC-O no está disponible, el cliente continúa intentando la conexión; cuando vuelve a responder correctamente, BMC-S informa la recuperación.
+
+Parámetros disponibles:
+
+- `--orchestrator`: dirección IPv4 o hostname de BMC-O.
+- `--port`: puerto HTTP (por defecto `12221`).
+- `--timeout`: timeout por petición en segundos (por defecto `5`).
+- `--interval`: intervalo entre comprobaciones en segundos (por defecto `5`).
+
+Ejemplo:
+
+```sh
+python bmc_s.py --interval 5 --timeout 5
+```
+
+El proceso se detiene con `Ctrl+C` y muestra el tiempo que permaneció activo.
 
 ## Alcance de la prueba
 
-En esta etapa, `bmc_s.py` funciona como cliente de diagnóstico: ejecuta únicamente `GET /api/v1/health`, valida que la respuesta identifique a BMC-O y muestra el estado del servicio. No consulta módulos, no reclama tareas, no recibe ni ejecuta tareas y no reporta resultados.
+El ciclo persistente es exclusivamente de monitorización de conectividad: ejecuta únicamente `GET /api/v1/health`. No consulta módulos, no reclama tareas, no recibe ni ejecuta tareas y no reporta resultados.
 
 La prueba valida conectividad IP, TCP y HTTP entre Termux y el computador. No representa todavía el flujo funcional de asignación y ejecución de tareas.
