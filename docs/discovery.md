@@ -26,6 +26,8 @@ http://10.202.154.93:12221
 
 Puede comprobar la conectividad consultando `GET /api/v1/health`. La configuración fija evita depender de broadcast, enumeración de interfaces o secretos compartidos para descubrimiento.
 
-## Alcance
+## Alcance de la prueba
 
-Esta configuración únicamente establece la dirección de la API. No realiza descubrimiento automático ni modifica por sí misma el comportamiento funcional del cliente.
+En esta etapa, `bmc_s.py` funciona como cliente de diagnóstico: ejecuta únicamente `GET /api/v1/health`, valida que la respuesta identifique a BMC-O y muestra el estado del servicio. No consulta módulos, no reclama tareas, no recibe ni ejecuta tareas y no reporta resultados.
+
+La prueba valida conectividad IP, TCP y HTTP entre Termux y el computador. No representa todavía el flujo funcional de asignación y ejecución de tareas.
