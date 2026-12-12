@@ -7,6 +7,22 @@ import typing
 from uuid6 import uuid7
 
 
+def _require_mapping(data: object, name: str) -> dict:
+    if not isinstance(data, dict):
+        raise ValueError(f"{name} must be an object")
+    return data
+
+
+def _require_string(data: dict, key: str, *, default: typing.Optional[str] = None,
+                    allow_empty: bool = True) -> str:
+    value = data.get(key, default)
+    if not isinstance(value, str):
+        raise ValueError(f"{key} must be a string")
+    if not allow_empty and not value.strip():
+        raise ValueError(f"{key} must not be empty")
+    return value
+
+
 @dataclass(frozen=True)
 class Identity:
     logical_identification: str
@@ -63,11 +79,16 @@ class SoftwareProfile:
 
     @classmethod
     def from_dict(cls, data: dict) -> "SoftwareProfile":
+        data = _require_mapping(data, "software_profile")
+        try:
+            operative_system = OperativeSystem(data["operative_system"])
+        except (KeyError, ValueError, TypeError) as exc:
+            raise ValueError("operative_system is missing or unsupported") from exc
         return cls(
-            operative_system=OperativeSystem(data["operative_system"]),
-            version=str(data.get("version", "")),
-            details=str(data.get("details", "")),
-            hostname=str(data.get("hostname", "")),
+            operative_system=operative_system,
+            version=_require_string(data, "version", default=""),
+            details=_require_string(data, "details", default=""),
+            hostname=_require_string(data, "hostname", default=""),
         )
 
 
@@ -82,10 +103,15 @@ class HardwareProfile:
 
     @classmethod
     def from_dict(cls, data: dict) -> "HardwareProfile":
+        data = _require_mapping(data, "hardware_profile")
         ram = data.get("ram_bytes")
         if ram != "UNKNOWN" and (type(ram) is not int or ram < 0):
             raise ValueError("ram_bytes must be a non-negative integer or UNKNOWN")
-        return cls(ram_bytes=ram, cpu=data.get("cpu", "UNKNOWN"), gpu=data.get("gpu", "UNKNOWN"))
+        return cls(
+            ram_bytes=ram,
+            cpu=_require_string(data, "cpu", default="UNKNOWN"),
+            gpu=_require_string(data, "gpu", default="UNKNOWN"),
+        )
 
 
 @dataclass(frozen=True)
@@ -98,10 +124,12 @@ class NetworkInterfaceProfile:
 
     @classmethod
     def from_dict(cls, data: dict) -> "NetworkInterfaceProfile":
+        data = _require_mapping(data, "network_interface")
+        name = _require_string(data, "name", allow_empty=False)
         addresses = data.get("addresses", [])
         if not isinstance(addresses, list) or not all(isinstance(x, str) for x in addresses):
             raise ValueError("interface addresses must be a list of strings")
-        return cls(name=str(data["name"]), addresses=addresses)
+        return cls(name=name, addresses=list(addresses))
 
 
 @dataclass(frozen=True)
@@ -113,6 +141,7 @@ class NetworkProfile:
 
     @classmethod
     def from_dict(cls, data: dict) -> "NetworkProfile":
+        data = _require_mapping(data, "network_profile")
         interfaces = data.get("interfaces", [])
         if not isinstance(interfaces, list):
             raise ValueError("interfaces must be a list")
@@ -132,13 +161,27 @@ class Profile:
             "network_profile": self.network_profile.to_dict(),
         }
 
+    def to_json(self) -> str:
+        return json.dumps(self.to_dict(), ensure_ascii=False)
+
     @classmethod
     def from_dict(cls, data: dict) -> "Profile":
-        return cls(
-            software_profile=SoftwareProfile.from_dict(data["software_profile"]),
-            hardware_profile=HardwareProfile.from_dict(data["hardware_profile"]),
-            network_profile=NetworkProfile.from_dict(data["network_profile"]),
-        )
+        data = _require_mapping(data, "profile")
+        try:
+            return cls(
+                software_profile=SoftwareProfile.from_dict(data["software_profile"]),
+                hardware_profile=HardwareProfile.from_dict(data["hardware_profile"]),
+                network_profile=NetworkProfile.from_dict(data["network_profile"]),
+            )
+        except KeyError as exc:
+            raise ValueError(f"profile is missing required section: {exc.args[0]}") from exc
+
+    @classmethod
+    def from_json(cls, data: str) -> "Profile":
+        try:
+            return cls.from_dict(json.loads(data))
+        except json.JSONDecodeError as exc:
+            raise ValueError("profile JSON is invalid") from exc
 
 
 class Role(str, Enum):
@@ -181,17 +224,28 @@ class Entity:
 
     @classmethod
     def from_dict(cls, data: dict) -> "Entity":
-        if not isinstance(data, dict):
-            raise ValueError("entity data must be an object")
+        data = _require_mapping(data, "entity")
         identity_data = data.get("identity")
         profile_data = data.get("profile")
         role_data = data.get("role")
-        return cls(
-            identity=Identity.from_dict(identity_data) if identity_data else None,
-            role=Role(role_data) if role_data else None,
-            profile=Profile.from_dict(profile_data) if profile_data else None,
-        )
+
+        identity = None
+        if identity_data is not None:
+            identity = Identity.from_dict(identity_data)
+            if identity is None:
+                raise ValueError("identity is invalid")
+
+        try:
+            role = Role(role_data) if role_data is not None else None
+        except (ValueError, TypeError) as exc:
+            raise ValueError("role is unsupported") from exc
+
+        profile = Profile.from_dict(profile_data) if profile_data is not None else None
+        return cls(identity=identity, role=role, profile=profile)
 
     @classmethod
     def from_json(cls, data: str) -> "Entity":
-        return cls.from_dict(json.loads(data))
+        try:
+            return cls.from_dict(json.loads(data))
+        except json.JSONDecodeError as exc:
+            raise ValueError("entity JSON is invalid") from exc
