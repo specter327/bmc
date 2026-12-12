@@ -32,9 +32,9 @@ El núcleo no debe absorber la implementación funcional de cada interfaz o serv
 
 La plataforma de interfaces administra las interfaces disponibles en la aplicación y su ciclo de vida dentro de la instancia.
 
-Una interfaz es un punto de interacción con la aplicación. Puede ser local o remota, interactiva o automatizada, según su naturaleza y el componente que la exponga.
+Una interfaz es un consumidor de la API de aplicación correspondiente. Esto se aplica a CLI, WebGUI, ExecutionParametersInterface y cualquier otra interfaz que se incorpore. Las interfaces no deben invocar directamente los servicios funcionales ni implementar por su cuenta reglas de negocio: toda interacción con las capacidades de la aplicación se realiza mediante su API.
 
-La plataforma debe permitir que las interfaces se desarrollen y evolucionen de forma independiente, sin duplicar la lógica funcional de los servicios.
+La plataforma debe permitir que las interfaces se desarrollen y evolucionen de forma independiente. Cada interfaz puede adaptar el contrato de la API a su modalidad de interacción, sin duplicar la lógica funcional ni establecer una ruta de acceso paralela a los servicios.
 
 ### 2.3 Plataforma de servicios
 
@@ -42,13 +42,29 @@ La plataforma de servicios integra los componentes funcionales de la aplicación
 
 Los servicios deben mantener separadas sus responsabilidades funcionales de las representaciones de interfaz y de los mecanismos de exposición HTTP.
 
-### 2.4 Sistema de API y consumidores externos
+### 2.4 API de aplicación y consumidores
 
-El sistema de API expone contratos de interacción para consumidores externos autorizados.
+Cada aplicación, BMC-O y BMC-S, dispondrá de su propia **API de aplicación (Application API)**. Cada API define la superficie programática oficial para interactuar con las capacidades de su aplicación.
 
-Las API son una superficie de integración, no una segunda implementación de la lógica funcional. Deben delegar en los servicios correspondientes y respetar los mismos límites de autorización y ciclo de vida.
+La API de aplicación actúa como fachada de acceso a los servicios. Recibe solicitudes, valida los contratos y delega la operación en los servicios correspondientes. No duplica la lógica funcional ni sustituye a la plataforma de servicios.
 
-Los consumidores externos pueden ser otras aplicaciones, herramientas administrativas o clientes autorizados.
+Son consumidores de la API de aplicación:
+
+- Las interfaces propias de la aplicación, incluidas CLI, WebGUI y ExecutionParametersInterface.
+- Otros componentes internos que necesiten interactuar con capacidades de la aplicación.
+- Aplicaciones, herramientas y clientes externos autorizados.
+
+No se deben habilitar rutas alternativas desde las interfaces hacia los servicios funcionales. La API de aplicación es el límite común de interacción, independientemente de que el consumidor sea local o remoto.
+
+### 2.5 ASGIServer
+
+Cada aplicación dispondrá de un **ASGIServer** propio, responsable de alojar y servir su API de aplicación mediante ASGI.
+
+El ASGIServer constituye la capa de servidor y transporte HTTP/ASGI; no es propietario de la lógica funcional ni reemplaza la API de aplicación. Su responsabilidad es recibir y procesar las conexiones, entregar las solicitudes a la API correspondiente y devolver las respuestas.
+
+BMC-O y BMC-S mantienen servidores ASGI independientes, asociados a sus respectivas instancias y configuraciones. El ciclo de vida del ASGIServer debe quedar integrado en el ciclo de vida de la aplicación.
+
+La disponibilidad de una API no implica que deba exponerse públicamente. La dirección de escucha, los controles de acceso y la exposición de red se configuran según el despliegue y las necesidades de cada aplicación.
 
 ## 3. BMC-O — BMC Orchestrator
 
@@ -247,7 +263,7 @@ El paquete `src/interfaces/` agrupa los adaptadores de interacción previstos:
 - `cli.py`: interfaz de línea de comandos.
 - `webgui.py`: interfaz gráfica web, cuando esté disponible.
 - `execution_parameters.py`: interpretación y validación de parámetros de ejecución.
-- `api_client.py`: cliente para consumir API de otros componentes o servicios cuando corresponda.
+- `api_client.py`: cliente utilizado por las interfaces y otros consumidores para invocar la API de aplicación. Las interfaces consumen la API mediante este adaptador y no acceden directamente a los servicios funcionales.
 
 La presencia de un módulo en el esquema no implica que deba estar implementado o habilitado en ambas aplicaciones.
 
