@@ -11,11 +11,13 @@ import importlib.util
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from types import MappingProxyType
+from types import ModuleType, ModuleSpec, MappingProxyType
 from typing import Any, Mapping
 
 from datavalue import ComplexData, PrimitiveData
 from datavalue.exceptions import DataValueException
+
+from src.module_contract import ModuleContract
 
 
 class CapabilitySourceError(ValueError):
@@ -179,14 +181,17 @@ class CapabilityModule:
 class CapabilitySource:
     """Build the authoritative catalog by importing installed Python modules.
 
-    Each discovered file is imported once per load. A module is eligible when
-    it defines a class whose inheritance chain includes ModuleContract and
-    that class declares CAPABILITY. Import side effects are expected Python
-    semantics, so the configured directory must contain trusted code only.
+    Capability classes must inherit from BMC's canonical ModuleContract and
+    declare CAPABILITY directly on the class. Each source file is imported
+    under a package namespace rooted at repository_path, so package-relative
+    imports work. Successfully imported modules are cached in sys.modules;
+    a process restart is required to load changed module source.
     """
 
     def __init__(self, repository_path: str | Path):
-        self.repository_path = Path(repository_path)
+        self.repository_path = Path(repository_path).resolve()
+        digest = hashlib.sha256(str(self.repository_path).encode("utf-8")).hexdigest()[:16]
+        self._package_name = f"_bmc_capability_repo_{digest}"
         self._modules: dict[str, CapabilityModule] = {}
         self._loaded_module_names: set[str] = set()
 
@@ -198,26 +203,88 @@ class CapabilitySource:
 
     @staticmethod
     def _is_module_contract(module_class: type) -> bool:
-        return any(base.__name__ == "ModuleContract" for base in module_class.__mro__[1:])
+        return (
+            module_class is not ModuleContract
+            and issubclass(module_class, ModuleContract)
+        )
 
-    @staticmethod
-    def _import_module(source_path: Path):
-        digest = hashlib.sha256(str(source_path.resolve()).encode("utf-8")).hexdigest()[:16]
-        module_name = f"_bmc_capability_{digest}"
+    def _ensure_package(self, package_path: Path, newly_loaded: list[str]) -> str:
+        relative = package_path.relative_to(self.repository_path)
+        package_parts = relative.parts
+        package_name = self._package_name
+        current_path = self.repository_path
+
+        for part in package_parts:
+            package_name = f"{package_name}.{part}"
+            current_path = current_path / part
+            if package_name in sys.modules:
+                continue
+
+            initializer = current_path / "__init__.py"
+            if initializer.is_file():
+                spec = importlib.util.spec_from_file_location(
+                    package_name,
+                    initializer,
+                    submodule_search_locations=[str(current_path)],
+                )
+                if spec is None or spec.loader is None:
+                    raise CapabilitySourceError(
+                        f"Cannot create package import specification for {initializer}"
+                    )
+                package = importlib.util.module_from_spec(spec)
+                sys.modules[package_name] = package
+                newly_loaded.append(package_name)
+                try:
+                    spec.loader.exec_module(package)
+                except Exception as exc:
+                    sys.modules.pop(package_name, None)
+                    newly_loaded.remove(package_name)
+                    raise CapabilitySourceError(
+                        f"Failed to import capability package {initializer}: {exc}"
+                    ) from exc
+            else:
+                package = ModuleType(package_name)
+                package.__package__ = package_name
+                package.__path__ = [str(current_path)]
+                package.__file__ = None
+                package.__spec__ = ModuleSpec(
+                    package_name, loader=None, is_package=True
+                )
+                package.__spec__.submodule_search_locations = [str(current_path)]
+                sys.modules[package_name] = package
+                newly_loaded.append(package_name)
+
+        return package_name
+
+    def _import_module(
+        self, source_path: Path, newly_loaded: list[str]
+    ) -> ModuleType:
+        package_name = self._ensure_package(source_path.parent, newly_loaded)
+        relative_module = source_path.relative_to(source_path.parent)
+        module_name = f"{package_name}.{relative_module.stem}"
+
+        cached = sys.modules.get(module_name)
+        if cached is not None:
+            return cached
+
         spec = importlib.util.spec_from_file_location(module_name, source_path)
         if spec is None or spec.loader is None:
-            raise CapabilitySourceError(f"Cannot create import specification for {source_path}")
+            raise CapabilitySourceError(
+                f"Cannot create import specification for {source_path}"
+            )
 
         module = importlib.util.module_from_spec(spec)
         sys.modules[module_name] = module
+        newly_loaded.append(module_name)
         try:
             spec.loader.exec_module(module)
         except Exception as exc:
             sys.modules.pop(module_name, None)
+            newly_loaded.remove(module_name)
             raise CapabilitySourceError(
                 f"Failed to import capability module {source_path}: {exc}"
             ) from exc
-        return module, module_name
+        return module
 
     def load(self) -> tuple[CapabilityModule, ...]:
         if not self.repository_path.exists():
@@ -229,44 +296,51 @@ class CapabilitySource:
 
         candidates: dict[str, CapabilityModule] = {}
         seen_versions: set[tuple[str, int]] = set()
-        loaded_names: set[str] = set()
+        newly_loaded: list[str] = []
 
-        for source_path in sorted(self.repository_path.rglob("*.py")):
-            if "__pycache__" in source_path.parts or source_path.name == "__init__.py":
-                continue
-
-            imported_module, module_name = self._import_module(source_path)
-            loaded_names.add(module_name)
-
-            for module_class in vars(imported_module).values():
-                if not isinstance(module_class, type):
-                    continue
-                if not self._is_module_contract(module_class):
-                    continue
-                if "CAPABILITY" not in vars(module_class):
+        try:
+            for source_path in sorted(self.repository_path.rglob("*.py")):
+                if "__pycache__" in source_path.parts or source_path.name == "__init__.py":
                     continue
 
-                declaration = vars(module_class)["CAPABILITY"]
-                module = CapabilityModule.from_declaration(
-                    declaration, str(source_path)
-                )
-                identity_version = (
-                    module.module_identification,
-                    module.module_version,
-                )
-                if identity_version in seen_versions:
-                    raise CapabilitySourceError(
-                        "Duplicate module identity and version: "
-                        f"{module.module_identification} v{module.module_version}"
+                imported_module = self._import_module(source_path, newly_loaded)
+                for module_class in vars(imported_module).values():
+                    if not isinstance(module_class, type):
+                        continue
+                    # Ignore classes imported from helper modules; only inspect
+                    # classes actually defined by the file currently discovered.
+                    if module_class.__module__ != imported_module.__name__:
+                        continue
+                    if not self._is_module_contract(module_class):
+                        continue
+                    if "CAPABILITY" not in vars(module_class):
+                        continue
+
+                    declaration = vars(module_class)["CAPABILITY"]
+                    module = CapabilityModule.from_declaration(
+                        declaration, str(source_path)
                     )
-                seen_versions.add(identity_version)
+                    identity_version = (
+                        module.module_identification,
+                        module.module_version,
+                    )
+                    if identity_version in seen_versions:
+                        raise CapabilitySourceError(
+                            "Duplicate module identity and version: "
+                            f"{module.module_identification} v{module.module_version}"
+                        )
+                    seen_versions.add(identity_version)
 
-                current = candidates.get(module.module_identification)
-                if current is None or module.module_version > current.module_version:
-                    candidates[module.module_identification] = module
+                    current = candidates.get(module.module_identification)
+                    if current is None or module.module_version > current.module_version:
+                        candidates[module.module_identification] = module
+        except Exception:
+            for module_name in reversed(newly_loaded):
+                sys.modules.pop(module_name, None)
+            raise
 
         self._modules = candidates
-        self._loaded_module_names = loaded_names
+        self._loaded_module_names.update(newly_loaded)
         return self.modules
 
     def get(self, module_identification: str) -> CapabilityModule | None:
