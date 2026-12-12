@@ -5,7 +5,7 @@ profiles, transport telemetry, schedule work, or coordinate task execution.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import os
 from typing import Any, Callable, Optional
@@ -21,7 +21,7 @@ class KnowledgeSourceConfig:
     port: int
     user: str
     database: str
-    password: str
+    password: str = field(repr=False)
     sslmode: str = "verify-full"
     connect_timeout: int = 10
 
