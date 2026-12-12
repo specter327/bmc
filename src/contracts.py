@@ -1,4 +1,4 @@
-from abc import ABC
+from abc import ABC, abstractmethod
 
 class OperationParameters: ...
 class OperationResults: ...
@@ -7,6 +7,10 @@ class ModuleContract(ABC):
 	@abstractmethod
 	@property
 	def module_identification(self) -> str: ...
+
+	@abstractmethod
+	@property
+	def module_version(self) -> int: ...
 	
 	@abstractmethod
 	def verify_parameters(self, parameters: OperationParameters) -> bool: ...
