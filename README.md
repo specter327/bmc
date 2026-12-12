@@ -17,3 +17,7 @@ La matriz de compatibilidad del proyecto está definida en [docs/compatibility.m
 - **BMC-O:** GNU/Linux, distribución Ubuntu.
 - **BMC-S:** Windows, GNU/Linux, macOS y Termux.
 - **Estado actual de BMC-S:** Termux y GNU/Linux.
+
+## Arquitectura de aplicación e interfaces
+
+La composición prevista de BMC-O y BMC-S, sus interfaces, parámetros de ejecución y ciclos de vida se documentan en [docs/application-architecture.md](docs/application-architecture.md).
