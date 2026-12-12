@@ -1,133 +1,117 @@
-# Operacion: GET
-# Descripcion: Realiza una solicitud del protocolo: HTTP, mediante el metodo: GET, sobre una conexion: TCP, al destino indicado.
-# Parametros:
-#   1. Protocolo: HTTP/HTTPS | str
-#   2. Direccion: IPv4/IPv6/DNS | str
-#   3. Puerto: 0-65535 | int
-#   4. Recurso: ruta (p. Ej: /index.html | /app/resource.iso) | str
-# Resultados:
-#   1. Codigo de estado en respuesta | int
-#   2. Respuesta recibida | str
+"""Bounded HTTP GET module for the local BMC integration fixture."""
 
-from datavalue import PrimitiveData, ComplexData, ValidationMode
-from ..contracts import *
-import requests
+import http.client
 
-# Datos primitivos
-protocol = PrimitiveData(
-	data_type=str,
-	value=None,
-	name="Protocol",
-	description="Application protocol to interact",
-	possible_values=("HTTP", "HTTPS"),
-	data_class=True
-)
+from datavalue import ComplexData, PrimitiveData
+from ..contracts import ModuleContract, OperationParameters, OperationResults
 
-address = PrimitiveData(
-	data_type=str,
-	value=None,
-	name="Address",
-	description="Address to connect",
-	#regular_expression="...", Necesitamos colocar una expresion regular que cumpla con: IPv4, IPv6, o DNS
-	data_class=True
-)
+MAX_RESPONSE_BYTES = 64 * 1024
 
-port = PrimitiveData(
-	data_type=int,
-	value=None,
-	name="Port",
-	description="Port to connect",
-	maximum_size=65535,
-	minimum_size=1,
-	data_class=True
-)
 
-resource = PrimitiveData(
-	data_type=str,
-	value=None,
-	name="Resource",
-	description="Resource description to request",
-	data_class=True
-)
-
-response_status_code = PrimitiveData(
-	data_type=int,
-	value=None,
-	name="Response status code",
-	description="Response status code returned from the target",
-	data_class=True	
-)
-
-response_text = PrimitiveData(
-	data_type=str,
-	value=None,
-	name="Response text",
-	description="Response text returned from the target",
-	data_class=True
-)
-
-# Parametros
-GetParameters = ComplexData(
-	data_type=dict,
-	value=None,
-	name="Parameters",
-	description="Operation parameters",
-	possible_values={
-		"protocol":protocol,
-		"address":address,
-		"port":port,
-		"resource":resource
-	},
-	validation_mode=ValidationMode.ANY,
-	data_class=True
-)
-
-GetResults = ComplexData(
-	data_type=dict,
-	value=None,
-	name="Results",
-	description="Operation results",
-	possible_values={
-		"status_code":response_status_code,
-		"response":response_text
-	},
-	validation_mode=ValidationMode.ANY,
-	data_class=True
-)
-
-# Modulo
 class GetModule(ModuleContract):
-	MODULE_IDENTIFICATION = "01a26964-892f-7be8-b532-3d64f20b6ad7"
+    MODULE_IDENTIFICATION = "01a26964-892f-7be8-b532-3d64f20b6ad7"
+    MODULE_VERSION = 1
 
-	@property
-	def module_identification(self):
-		return self.MODULE_IDENTIFICATION
-	
-	def verify_parameters(self, parameters):
-		try:
-			GetParameters.validate(parameters)
-			return True
-		except:
-			return False
+    @property
+    def module_identification(self) -> str:
+        return self.MODULE_IDENTIFICATION
 
-	def verify_results(self, results):
-		try:
-			GetResults.validate(results)
-			return True
-		except:
-			return False
+    @property
+    def module_version(self) -> int:
+        return self.MODULE_VERSION
 
-	def execute(self, parameters):
-		protocol = parameters.get("protocol").lower()
-		address = parameters.get("address").lower()
-		port = parameters.get("port")
-		resource = parameters.get("resource")
+    @property
+    def module_name(self) -> str:
+        return "HTTP GET"
 
-		response = requests.get(
-			url=f"{protocol}://{address}:{port}/{resource}"
-		)
+    @property
+    def module_description(self) -> str:
+        return "Performs an HTTP GET against the local BMC test service."
 
-		return {
-			"status_code":response.status_code,
-			"response":response.text
-		}
+    @property
+    def parameters_schema(self) -> ComplexData:
+        return ComplexData(
+            data_type=dict,
+            value=None,
+            name="Parameters",
+            description="HTTP GET operation parameters",
+            possible_values={
+                "protocol": PrimitiveData(
+                    str, None, name="Protocol",
+                    description="Application protocol",
+                    possible_values=("HTTP",), data_class=True
+                ),
+                "address": PrimitiveData(
+                    str, None, name="Address",
+                    description="Local test service address",
+                    possible_values=("127.0.0.1",), data_class=True
+                ),
+                "port": PrimitiveData(
+                    int, None, name="Port",
+                    description="Local test service port",
+                    minimum_size=8080, maximum_size=8080, data_class=True
+                ),
+                "resource": PrimitiveData(
+                    str, None, name="Resource",
+                    description="HTTP resource path",
+                    minimum_length=1, maximum_length=2048,
+                    regular_expression=r"^/(?!/)[^\r\n]*$",
+                    data_class=True
+                ),
+            },
+            data_class=True,
+        )
+
+    @property
+    def results_schema(self) -> ComplexData:
+        return ComplexData(
+            data_type=dict,
+            value=None,
+            name="Results",
+            description="HTTP response",
+            possible_values={
+                "status_code": PrimitiveData(
+                    int, None, name="Status code",
+                    minimum_size=100, maximum_size=599, data_class=True
+                ),
+                "reason": PrimitiveData(
+                    str, None, name="Reason", maximum_length=256,
+                    data_class=True
+                ),
+                "response": PrimitiveData(
+                    str, None, name="Response body",
+                    maximum_length=MAX_RESPONSE_BYTES, data_class=True
+                ),
+                "truncated": PrimitiveData(
+                    bool, None, name="Truncated",
+                    data_class=True
+                ),
+            },
+            data_class=True,
+        )
+
+    def execute(self, parameters: OperationParameters) -> OperationResults:
+        if not self.verify_parameters(parameters):
+            raise ValueError("Invalid HTTP GET parameters")
+
+        # The destination is deliberately fixed to the local test fixture.
+        resource = parameters["resource"]
+        connection = http.client.HTTPConnection("127.0.0.1", 8080, timeout=3)
+        try:
+            connection.request("GET", resource, headers={"User-Agent": "BMC-S/0.2"})
+            response = connection.getresponse()
+            body = response.read(MAX_RESPONSE_BYTES + 1)
+            truncated = len(body) > MAX_RESPONSE_BYTES
+            body = body[:MAX_RESPONSE_BYTES]
+            results = {
+                "status_code": response.status,
+                "reason": response.reason or "",
+                "response": body.decode("utf-8", errors="replace"),
+                "truncated": truncated,
+            }
+        finally:
+            connection.close()
+
+        if not self.verify_results(results):
+            raise ValueError("HTTP GET produced results outside its contract")
+        return OperationResults(results)
