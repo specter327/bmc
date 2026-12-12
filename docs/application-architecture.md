@@ -208,7 +208,81 @@ La referencia principal para esta composición es el desarrollo de T-Shell, part
 
 BMC adopta esta arquitectura como base de composición y organización. Los contratos y servicios concretos de Atlas no se consideran automáticamente parte de BMC: cada integración deberá responder a las responsabilidades y necesidades de BMC-O o BMC-S.
 
-## 10. Estado de esta especificación
+## 10. Estructura del código de las aplicaciones
+
+BMC-O y BMC-S adoptarán una organización de código semejante. La estructura física de cada aplicación separará el punto de entrada, el launcher, la composición de la aplicación, las interfaces y los servicios.
+
+```text
+bmc-X/
+ bmc-x.py                 <- Entrypoint
+ launcher.py              <- Launcher
+ src/
+   app.py
+   interfaces/
+     cli.py
+     webgui.py
+     execution_parameters.py
+     api_client.py
+   services/
+     application/
+       instance/
+       storage/
+       ...
+     bmcx/
+       ...
+```
+
+La notación `bmc-X` y `bmc-x.py` representa la aplicación concreta: `bmc-o/` con `bmc-o.py` para BMC-O, y `bmc-s/` con `bmc-s.py` para BMC-S.
+
+### 10.1 Punto de entrada y composición
+
+- **Entrypoint (`bmc-x.py`):** punto de entrada ejecutable. Mantiene una responsabilidad reducida y transfiere el control al launcher.
+- **Launcher (`launcher.py`):** coordina el modo de ejecución solicitado y el inicio de la composición de la aplicación.
+- **Application (`src/app.py`):** declara la composición concreta, integrando el núcleo, las interfaces y los servicios correspondientes.
+
+### 10.2 Interfaces
+
+El paquete `src/interfaces/` agrupa los adaptadores de interacción previstos:
+
+- `cli.py`: interfaz de línea de comandos.
+- `webgui.py`: interfaz gráfica web, cuando esté disponible.
+- `execution_parameters.py`: interpretación y validación de parámetros de ejecución.
+- `api_client.py`: cliente para consumir API de otros componentes o servicios cuando corresponda.
+
+La presencia de un módulo en el esquema no implica que deba estar implementado o habilitado en ambas aplicaciones.
+
+### 10.3 Servicios
+
+El paquete `src/services/` separa los servicios por dominio:
+
+- `application/`: servicios transversales de infraestructura y ciclo de vida de la aplicación, por ejemplo `instance/` y `storage/`.
+- `bmcx/`: servicios específicos de BMC-O o BMC-S, según la aplicación.
+
+Los subdirectorios son ilustrativos. Cada aplicación incorporará los servicios que correspondan a sus responsabilidades, conservando la separación entre servicios comunes de aplicación y servicios específicos del componente.
+
+## 11. Herencia arquitectónica
+
+La arquitectura de BMC toma como referencia dos niveles de T-Shell, con responsabilidades diferenciadas.
+
+### 11.1 Núcleo composicional: T-Shell Core
+
+El núcleo composicional de BMC-O y BMC-S tendrá como base **T-Shell Core**:
+
+- [T-Shell Core Library](https://github.com/specter327/t-shell-core-library)
+
+Esta referencia corresponde al modelo de composición del núcleo de aplicación, integración de plataformas y servicios y administración del contexto de ejecución. BMC mantendrá sus propias composiciones y contratos específicos; esto no implica copiar todo el código de T-Shell Core ni adoptar automáticamente todas sus capacidades.
+
+### 11.2 Estructura de aplicación: Atlas y Echo
+
+La organización de la aplicación y la distribución de sus componentes tomarán como referencia **T-Shell Atlas y Echo**, dentro de:
+
+- [T-Shell Development — tests/11](https://github.com/specter327/t-shell-development/tree/main/tests/11/)
+- [Atlas](https://github.com/specter327/t-shell-development/tree/main/tests/11/atlas)
+- [Echo](https://github.com/specter327/t-shell-development/tree/main/tests/11/echo)
+
+Estas referencias orientan la separación entre entrypoint, launcher, aplicación, interfaces y servicios. Su adaptación a BMC responderá a las necesidades y contratos propios de BMC-O y BMC-S; no implica trasladar literalmente todas las implementaciones de Atlas o Echo.
+
+## 12. Estado de esta especificación
 
 Este documento registra la dirección arquitectónica acordada. No declara implementadas las plataformas de interfaces, los ciclos de vida, la WebGUI, SCIC-Framework ni SCIC-CLI dentro de BMC.
 
