@@ -22,6 +22,39 @@ class Identity:
 	@classmethod
 	def from_json(self, data: str) -> typing.Optional[Identity]: ...
 
+class OperativeSystem(str, Enum):
+	WINDOWS = "WINDOWS"
+	LINUX = "GNU/LINUX"
+	TERMUX = "TERMUX"
+	MAC = "MACOS"
+
+@dataclass(frozen=True)
+class SoftwareProfile:
+	operative_system: OperativeSystem
+	version: str # Version, edicion, distribucion
+	details: str
+	hostname: str
+
+@dataclass(frozen=True)
+class HardwareProfile:
+	ram: int # Total RAM memory
+	cpu: typing.Optional[str] = None # CPU information
+	gpu: typing.Optional[str] = None # GPU information
+
+@dataclass
+class NetworkInterfaceProfile:
+	name: str
+	local_address: str
+	remote_address: str # Direccion visible desde el exterior, tras NAT
+
+@dataclass(frozen=True)
+class NetworkProfile:
+	interfaces: typing.List[NetworkInterfaceProfile] = []
+
+@dataclass
+class Profile:
+	software_profile: SoftwareProfile
+
 class Role(str, Enum):
 	ORCHESTRATOR = "ORCHESTRATOR"
 	SERVER = "SERVER"
