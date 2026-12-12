@@ -1,119 +1,117 @@
 #!/usr/bin/env python3
-"""Persistent BMC-S connectivity monitor for the fixed BMC-O test endpoint.
-
-This process only performs GET /api/v1/health. It does not claim, receive,
-or execute tasks and does not submit results.
-"""
+"""Persistent BMC-S worker: claims compatible tasks and executes local modules."""
 from __future__ import annotations
 
 import argparse
 import json
 import time
+import uuid
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from src.capability_source import CapabilitySource
+from src.modules.get import GetModule
+
 DEFAULT_ORCHESTRATOR = "10.202.154.93"
 DEFAULT_PORT = 12221
-DEFAULT_INTERVAL = 5.0
-MAX_RESPONSE = 16 * 1024
+MODULE_IDENTIFICATION = "01a26964-892f-7be8-b532-3d64f20b6ad7"
+MODULE_VERSION = 1
+MAX_RESPONSE = 96 * 1024
 
 
-def check_orchestrator(base_url: str, timeout: float) -> dict:
-    url = base_url.rstrip("/") + "/api/v1/health"
-    request = Request(url, method="GET", headers={"Accept": "application/json"})
+def request_json(base_url, path, payload=None, timeout=5):
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    request = Request(base_url.rstrip("/") + path, data=data,
+                      method="POST" if payload is not None else "GET",
+                      headers={"Accept": "application/json", "Content-Type": "application/json"})
     try:
         with urlopen(request, timeout=timeout) as response:
-            raw = response.read(MAX_RESPONSE)
-            if response.status != 200:
-                raise RuntimeError(f"BMC-O health check returned HTTP {response.status}")
+            raw = response.read(MAX_RESPONSE + 1)
+            if len(raw) > MAX_RESPONSE:
+                raise RuntimeError("BMC-O response exceeds configured limit")
+            return response.status, json.loads(raw) if raw else None
     except HTTPError as exc:
-        raise RuntimeError(f"BMC-O health check returned HTTP {exc.code}") from exc
+        raw = exc.read(MAX_RESPONSE + 1)
+        try:
+            body = json.loads(raw) if raw else None
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            body = None
+        return exc.code, body
     except (URLError, TimeoutError, OSError) as exc:
-        reason = getattr(exc, "reason", exc)
-        raise RuntimeError(f"Cannot reach BMC-O at {base_url}: {reason}") from exc
-
-    try:
-        payload = json.loads(raw)
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise RuntimeError("BMC-O returned an invalid JSON health response") from exc
-
-    if not isinstance(payload, dict):
-        raise RuntimeError("BMC-O health response must be a JSON object")
-    if payload.get("service") != "BMC-O" or payload.get("status") != "ok":
-        raise RuntimeError(f"Unexpected BMC-O health response: {payload}")
-    return payload
+        raise RuntimeError(f"Cannot communicate with BMC-O: {exc}") from exc
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Persistent BMC-S connectivity monitor; health checks only"
-    )
-    parser.add_argument(
-        "--orchestrator",
-        default=DEFAULT_ORCHESTRATOR,
-        help=f"BMC-O IPv4 address or hostname (default: {DEFAULT_ORCHESTRATOR})",
-    )
+def main():
+    parser = argparse.ArgumentParser(description="BMC-S persistent task worker for GetModule test")
+    parser.add_argument("--orchestrator", default=DEFAULT_ORCHESTRATOR)
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--interval", type=float, default=3.0)
     parser.add_argument("--timeout", type=float, default=5.0)
-    parser.add_argument(
-        "--interval",
-        type=float,
-        default=DEFAULT_INTERVAL,
-        help=f"Seconds between health checks (default: {DEFAULT_INTERVAL})",
-    )
+    parser.add_argument("--server-id", default=f"bmc-s-{uuid.uuid4()}")
     args = parser.parse_args()
-
-    if not 1 <= args.port <= 65535:
-        parser.error("--port must be between 1 and 65535")
-    if args.timeout <= 0:
-        parser.error("--timeout must be greater than 0")
-    if args.interval <= 0:
-        parser.error("--interval must be greater than 0")
+    if not 1 <= args.port <= 65535 or args.interval <= 0 or args.timeout <= 0:
+        parser.error("port, interval or timeout is outside its valid range")
 
     base_url = f"http://{args.orchestrator}:{args.port}"
-    started_at = time.monotonic()
-    previous_state: str | None = None
+    source = CapabilitySource("src/modules")
+    source.load()
+    capability = source.get(MODULE_IDENTIFICATION)
+    if capability is None or capability.module_version != MODULE_VERSION:
+        raise SystemExit("Local GetModule capability/version is unavailable or incompatible")
+    module = GetModule()
+    if not hasattr(module, "execute"):
+        raise SystemExit("GetModule does not implement execute()")
 
-    print(f"[BMC-S] Monitor started. Target: {base_url}", flush=True)
-    print(
-        f"[BMC-S] Health check interval: {args.interval:g}s; "
-        "Ctrl+C to stop. Task execution is disabled.",
-        flush=True,
-    )
-
+    print(f"[BMC-S] Worker started as {args.server_id}; orchestrator={base_url}", flush=True)
+    print("[BMC-S] Enabled module: GetModule@1; fixed destination 10.202.154.93:8080", flush=True)
     try:
         while True:
-            checked_at = time.monotonic()
-            uptime = checked_at - started_at
+            cycle = time.monotonic()
             try:
-                health = check_orchestrator(base_url, args.timeout)
-                if previous_state != "online":
-                    print(
-                        f"[BMC-S] BMC-O ONLINE: {base_url} "
-                        f"(service={health['service']}, status={health['status']})",
-                        flush=True,
-                    )
+                status, health = request_json(base_url, "/api/v1/health", timeout=args.timeout)
+                if status != 200 or not isinstance(health, dict) or health.get("service") != "BMC-O":
+                    raise RuntimeError("BMC-O health response is invalid")
+                status, task = request_json(base_url, "/api/v1/tasks/claim", {
+                    "module_identification": MODULE_IDENTIFICATION,
+                    "module_version": MODULE_VERSION,
+                    "server_identification": args.server_id,
+                }, timeout=args.timeout)
+                if status == 204:
+                    print("[BMC-S] No compatible pending task.", flush=True)
+                elif status == 200 and isinstance(task, dict):
+                    task_id = task.get("task_identification")
+                    print(f"[BMC-S] Claimed task {task_id}", flush=True)
+                    try:
+                        if (task.get("module_identification") != MODULE_IDENTIFICATION
+                                or task.get("module_version") != MODULE_VERSION
+                                or not capability.validate_parameters(task.get("parameters"))):
+                            raise ValueError("Claimed task failed local module/parameter validation")
+                        results = module.execute(task["parameters"])
+                        if not module.verify_results(results) or not capability.validate_results(results):
+                            raise ValueError("GetModule returned results outside its DataValue contract")
+                        status, saved = request_json(base_url, f"/api/v1/tasks/{task_id}/finish", {
+                            "server_identification": args.server_id,
+                            "results": results,
+                        }, timeout=args.timeout)
+                        if status != 200:
+                            raise RuntimeError(f"BMC-O rejected task result (HTTP {status}): {saved}")
+                        print(f"[BMC-S] Task {task_id} FINISHED; HTTP {results['status_code']}", flush=True)
+                    except Exception as exc:
+                        try:
+                            request_json(base_url, f"/api/v1/tasks/{task_id}/fail", {
+                                "server_identification": args.server_id,
+                                "error": f"{type(exc).__name__}: {exc}",
+                            }, timeout=args.timeout)
+                        except Exception as report_exc:
+                            print(f"[BMC-S] Could not report task failure: {report_exc}", flush=True)
+                        print(f"[BMC-S] Task {task_id} FAILED: {exc}", flush=True)
                 else:
-                    print(
-                        f"[BMC-S] BMC-O healthy; monitor uptime={uptime:.0f}s",
-                        flush=True,
-                    )
-                previous_state = "online"
-            except RuntimeError as exc:
-                if previous_state != "offline":
-                    print(f"[BMC-S] BMC-O OFFLINE: {exc}", flush=True)
-                else:
-                    print(
-                        f"[BMC-S] Still waiting for BMC-O; monitor uptime={uptime:.0f}s",
-                        flush=True,
-                    )
-                previous_state = "offline"
-
-            elapsed = time.monotonic() - checked_at
-            time.sleep(max(0.0, args.interval - elapsed))
+                    print(f"[BMC-S] Claim request rejected (HTTP {status}): {task}", flush=True)
+            except Exception as exc:
+                print(f"[BMC-S] Orchestrator unavailable or cycle failed: {exc}", flush=True)
+            time.sleep(max(0.0, args.interval - (time.monotonic() - cycle)))
     except KeyboardInterrupt:
-        uptime = time.monotonic() - started_at
-        print(f"\n[BMC-S] Monitor stopped by user after {uptime:.0f}s.", flush=True)
+        print("\n[BMC-S] Worker stopped by user.", flush=True)
         return 0
 
 
