@@ -1,22 +1,20 @@
-specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 bmc_s.py 
-[BMC-S] Server identification: 3e134221-9df1-4ccc-b749-6b96998f8bfe
-[BMC-S] Compatible installed modules: 1
-[BMC-S] Executing 8164d982-9a62-4270-9e17-555e238d8f30 using 01a26964-892f-7be8-b532-3d64f20b6ad7@1
-[BMC-S] Completion HTTP 200: {"task_identification": "8164d982-9a62-4270-9e17-555e238d8f30", "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7", "module_version": 1, "status": "FINISHED", "parameters": {"url": "http://127.0.0.1:8080/api/v1/status"}, "results": {"status_code": 404, "reason": "Not Found", "response": "{\"detail\":\"Not Found\"}", "truncated_at_bytes": 65536}, "created_at": "2026-12-12T09:15:06.349819+00:00", "updated_at": "2026-12-12T09:15:07.350057+00:00", "assigned_to": "3e134221-9df1-4ccc-b749-6b96998f8bfe"}
-[BMC-S] Executing a21d8568-8533-4018-9ab3-e804be6d78ba using 01a26964-892f-7be8-b532-3d64f20b6ad7@1
-[BMC-S] Completion HTTP 200: {"task_identification": "a21d8568-8533-4018-9ab3-e804be6d78ba", "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7", "module_version": 1, "status": "FINISHED", "parameters": {"url": "http://127.0.0.1:8080/api/v1/status"}, "results": {"status_code": 404, "reason": "Not Found", "response": "{\"detail\":\"Not Found\"}", "truncated_at_bytes": 65536}, "created_at": "2026-12-12T09:15:14.945716+00:00", "updated_at": "2026-12-12T09:15:15.378397+00:00", "assigned_to": "3e134221-9df1-4ccc-b749-6b96998f8bfe"}
-[BMC-S] Executing 45b065a9-8710-4acd-a55b-1f335a5dfa55 using 01a26964-892f-7be8-b532-3d64f20b6ad7@1
-[BMC-S] Completion HTTP 200: {"task_identification": "45b065a9-8710-4acd-a55b-1f335a5dfa55", "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7", "module_version": 1, "status": "FINISHED", "parameters": {"url": "http://127.0.0.1:8080/api/v1/status"}, "results": {"status_code": 404, "reason": "Not Found", "response": "{\"detail\":\"Not Found\"}", "truncated_at_bytes": 65536}, "created_at": "2026-12-12T09:15:18.880690+00:00", "updated_at": "2026-12-12T09:15:19.400675+00:00", "assigned_to": "3e134221-9df1-4ccc-b749-6b96998f8bfe"}
-[BMC-S] Cannot reach BMC-O: <urlopen error [Errno 111] Connection refused>
-^CTraceback (most recent call last):
-  File "/home/specter/Escritorio/GitHub/bmc/bmc_s.py", line 146, in <module>
-    main()
-  File "/home/specter/Escritorio/GitHub/bmc/bmc_s.py", line 142, in main
-    time.sleep(args.poll)
-KeyboardInterrupt
+- - -
+BMC-O
 
-
-specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 bmc_o.py 
+specter@s-desktop:~/Escritorio/GitHub/bmc$ git pull origin main
+remote: Enumerating objects: 5, done.
+remote: Counting objects: 100% (5/5), done.
+remote: Compressing objects: 100% (3/3), done.
+remote: Total 3 (delta 2), reused 0 (delta 0), pack-reused 0 (from 0)
+Desempaquetando objetos: 100% (3/3), 297 bytes | 74.00 KiB/s, listo.
+Desde https://github.com/specter327/bmc
+ * branch            main       -> FETCH_HEAD
+   574f0c5..f0a4d24  main       -> origin/main
+Actualizando 574f0c5..f0a4d24
+Fast-forward
+ create_task.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 bmc_o.py
 [BMC-O] Modules loaded: 1
 [BMC-O] Listening on http://127.0.0.1:12221
 [BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
@@ -25,35 +23,59 @@ specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 bmc_o.py
 [BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
 [BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
 [BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
-[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
-[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
-[BMC-O] Created task 8164d982-9a62-4270-9e17-555e238d8f30 (01a26964-892f-7be8-b532-3d64f20b6ad7@1)
+[BMC-O] Created task 92528082-c763-4a2c-963c-079338127367 (01a26964-892f-7be8-b532-3d64f20b6ad7@1)
 [BMC-O] 127.0.0.1 - "POST /api/v1/tasks HTTP/1.1" 201 -
 [BMC-O] 127.0.0.1 - "GET /api/v1/tasks HTTP/1.1" 200 -
-[BMC-O] Assigned task 8164d982-9a62-4270-9e17-555e238d8f30 to 3e134221-9df1-4ccc-b749-6b96998f8bfe
+[BMC-O] Assigned task 92528082-c763-4a2c-963c-079338127367 to 4a441db0-28b2-4caf-be8f-282f53d0d1f7
 [BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 200 -
-[BMC-O] Finished task 8164d982-9a62-4270-9e17-555e238d8f30
-[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/8164d982-9a62-4270-9e17-555e238d8f30/finish HTTP/1.1" 200 -
+[BMC-O] Finished task 92528082-c763-4a2c-963c-079338127367
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/92528082-c763-4a2c-963c-079338127367/finish HTTP/1.1" 200 -
 [BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
 [BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
-[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
-[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
-[BMC-O] Created task a21d8568-8533-4018-9ab3-e804be6d78ba (01a26964-892f-7be8-b532-3d64f20b6ad7@1)
+[BMC-O] Created task 2d01ff94-ee6e-4ed1-a22d-e43517059115 (01a26964-892f-7be8-b532-3d64f20b6ad7@1)
 [BMC-O] 127.0.0.1 - "POST /api/v1/tasks HTTP/1.1" 201 -
 [BMC-O] 127.0.0.1 - "GET /api/v1/tasks HTTP/1.1" 200 -
-[BMC-O] Assigned task a21d8568-8533-4018-9ab3-e804be6d78ba to 3e134221-9df1-4ccc-b749-6b96998f8bfe
+[BMC-O] Assigned task 2d01ff94-ee6e-4ed1-a22d-e43517059115 to 4a441db0-28b2-4caf-be8f-282f53d0d1f7
 [BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 200 -
-[BMC-O] Finished task a21d8568-8533-4018-9ab3-e804be6d78ba
-[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/a21d8568-8533-4018-9ab3-e804be6d78ba/finish HTTP/1.1" 200 -
+[BMC-O] Finished task 2d01ff94-ee6e-4ed1-a22d-e43517059115
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/2d01ff94-ee6e-4ed1-a22d-e43517059115/finish HTTP/1.1" 200 -
 [BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
 [BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
-[BMC-O] Created task 45b065a9-8710-4acd-a55b-1f335a5dfa55 (01a26964-892f-7be8-b532-3d64f20b6ad7@1)
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] Created task f3a25e88-19a2-4aff-98ba-ded781bc7091 (01a26964-892f-7be8-b532-3d64f20b6ad7@1)
 [BMC-O] 127.0.0.1 - "POST /api/v1/tasks HTTP/1.1" 201 -
 [BMC-O] 127.0.0.1 - "GET /api/v1/tasks HTTP/1.1" 200 -
-[BMC-O] Assigned task 45b065a9-8710-4acd-a55b-1f335a5dfa55 to 3e134221-9df1-4ccc-b749-6b96998f8bfe
+[BMC-O] Assigned task f3a25e88-19a2-4aff-98ba-ded781bc7091 to 4a441db0-28b2-4caf-be8f-282f53d0d1f7
 [BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 200 -
-[BMC-O] Finished task 45b065a9-8710-4acd-a55b-1f335a5dfa55
-[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/45b065a9-8710-4acd-a55b-1f335a5dfa55/finish HTTP/1.1" 200 -
+[BMC-O] Finished task f3a25e88-19a2-4aff-98ba-ded781bc7091
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/f3a25e88-19a2-4aff-98ba-ded781bc7091/finish HTTP/1.1" 200 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] Created task cacdf35e-1a82-40af-8d0f-02e3f0342327 (01a26964-892f-7be8-b532-3d64f20b6ad7@1)
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks HTTP/1.1" 201 -
+[BMC-O] 127.0.0.1 - "GET /api/v1/tasks HTTP/1.1" 200 -
+[BMC-O] Assigned task cacdf35e-1a82-40af-8d0f-02e3f0342327 to 4a441db0-28b2-4caf-be8f-282f53d0d1f7
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 200 -
+[BMC-O] Finished task cacdf35e-1a82-40af-8d0f-02e3f0342327
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/cacdf35e-1a82-40af-8d0f-02e3f0342327/finish HTTP/1.1" 200 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] Created task 3f8e6902-af29-460e-ac73-4ce282e34849 (01a26964-892f-7be8-b532-3d64f20b6ad7@1)
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks HTTP/1.1" 201 -
+[BMC-O] 127.0.0.1 - "GET /api/v1/tasks HTTP/1.1" 200 -
+[BMC-O] Assigned task 3f8e6902-af29-460e-ac73-4ce282e34849 to 4a441db0-28b2-4caf-be8f-282f53d0d1f7
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 200 -
+[BMC-O] Finished task 3f8e6902-af29-460e-ac73-4ce282e34849
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/3f8e6902-af29-460e-ac73-4ce282e34849/finish HTTP/1.1" 200 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] Created task 66fbada1-ad22-4832-b00b-79d844f8b2aa (01a26964-892f-7be8-b532-3d64f20b6ad7@1)
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks HTTP/1.1" 201 -
+[BMC-O] 127.0.0.1 - "GET /api/v1/tasks HTTP/1.1" 200 -
+[BMC-O] Assigned task 66fbada1-ad22-4832-b00b-79d844f8b2aa to 4a441db0-28b2-4caf-be8f-282f53d0d1f7
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 200 -
+[BMC-O] Finished task 66fbada1-ad22-4832-b00b-79d844f8b2aa
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/66fbada1-ad22-4832-b00b-79d844f8b2aa/finish HTTP/1.1" 200 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
 [BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
 [BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
 ^CTraceback (most recent call last):
@@ -67,73 +89,179 @@ specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 bmc_o.py
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 KeyboardInterrupt
 
+specter@s-desktop:~/Escritorio/GitHub/bmc$ 
+
+
+- - -
+BMC-S
+
+specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 bmc_s.py 
+[BMC-S] Server identification: 4a441db0-28b2-4caf-be8f-282f53d0d1f7
+[BMC-S] Compatible installed modules: 1
+[BMC-S] Executing 92528082-c763-4a2c-963c-079338127367 using 01a26964-892f-7be8-b532-3d64f20b6ad7@1
+[BMC-S] Completion HTTP 200: {"task_identification": "92528082-c763-4a2c-963c-079338127367", "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7", "module_version": 1, "status": "FINISHED", "parameters": {"url": "http://127.0.0.1:8080/api/v1/instance/status"}, "results": {"status_code": 200, "reason": "OK", "response": "{\"runtime\":{\"status\":\"ACTIVE\"},\"instance\":{\"status\":\"ACTIVE\",\"owned\":true,\"instance_uid\":\"f371606d-ec08-4bf8-810c-0295cb6e5783\",\"started_at\":\"2026-12-12T09:19:27.104708+00:00\",\"runtime_path\":\"/home/specter/.atlas/runtime\",\"lock_path\":\"/home/specter/.atlas/runtime/atlas.lock\",\"state_path\":\"/home/specter/.atlas/runtime/instance.json\"}}", "truncated_at_bytes": 65536}, "created_at": "2026-12-12T09:20:02.061767+00:00", "updated_at": "2026-12-12T09:20:03.271998+00:00", "assigned_to": "4a441db0-28b2-4caf-be8f-282f53d0d1f7"}
+[BMC-S] Executing 2d01ff94-ee6e-4ed1-a22d-e43517059115 using 01a26964-892f-7be8-b532-3d64f20b6ad7@1
+[BMC-S] Completion HTTP 200: {"task_identification": "2d01ff94-ee6e-4ed1-a22d-e43517059115", "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7", "module_version": 1, "status": "FINISHED", "parameters": {"url": "http://127.0.0.1:8080/api/v1/instance/status"}, "results": {"status_code": 200, "reason": "OK", "response": "{\"runtime\":{\"status\":\"ACTIVE\"},\"instance\":{\"status\":\"ACTIVE\",\"owned\":true,\"instance_uid\":\"f371606d-ec08-4bf8-810c-0295cb6e5783\",\"started_at\":\"2026-12-12T09:19:27.104708+00:00\",\"runtime_path\":\"/home/specter/.atlas/runtime\",\"lock_path\":\"/home/specter/.atlas/runtime/atlas.lock\",\"state_path\":\"/home/specter/.atlas/runtime/instance.json\"}}", "truncated_at_bytes": 65536}, "created_at": "2026-12-12T09:20:06.229733+00:00", "updated_at": "2026-12-12T09:20:07.292428+00:00", "assigned_to": "4a441db0-28b2-4caf-be8f-282f53d0d1f7"}
+[BMC-S] Executing f3a25e88-19a2-4aff-98ba-ded781bc7091 using 01a26964-892f-7be8-b532-3d64f20b6ad7@1
+[BMC-S] Completion HTTP 200: {"task_identification": "f3a25e88-19a2-4aff-98ba-ded781bc7091", "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7", "module_version": 1, "status": "FINISHED", "parameters": {"url": "http://127.0.0.1:8080/api/v1/instance/status"}, "results": {"status_code": 200, "reason": "OK", "response": "{\"runtime\":{\"status\":\"ACTIVE\"},\"instance\":{\"status\":\"ACTIVE\",\"owned\":true,\"instance_uid\":\"f371606d-ec08-4bf8-810c-0295cb6e5783\",\"started_at\":\"2026-12-12T09:19:27.104708+00:00\",\"runtime_path\":\"/home/specter/.atlas/runtime\",\"lock_path\":\"/home/specter/.atlas/runtime/atlas.lock\",\"state_path\":\"/home/specter/.atlas/runtime/instance.json\"}}", "truncated_at_bytes": 65536}, "created_at": "2026-12-12T09:20:17.070508+00:00", "updated_at": "2026-12-12T09:20:17.318064+00:00", "assigned_to": "4a441db0-28b2-4caf-be8f-282f53d0d1f7"}
+[BMC-S] Executing cacdf35e-1a82-40af-8d0f-02e3f0342327 using 01a26964-892f-7be8-b532-3d64f20b6ad7@1
+[BMC-S] Completion HTTP 200: {"task_identification": "cacdf35e-1a82-40af-8d0f-02e3f0342327", "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7", "module_version": 1, "status": "FINISHED", "parameters": {"url": "http://127.0.0.1:8080/api/v1/instance/status"}, "results": {"status_code": 200, "reason": "OK", "response": "{\"runtime\":{\"status\":\"ACTIVE\"},\"instance\":{\"status\":\"ACTIVE\",\"owned\":true,\"instance_uid\":\"f371606d-ec08-4bf8-810c-0295cb6e5783\",\"started_at\":\"2026-12-12T09:19:27.104708+00:00\",\"runtime_path\":\"/home/specter/.atlas/runtime\",\"lock_path\":\"/home/specter/.atlas/runtime/atlas.lock\",\"state_path\":\"/home/specter/.atlas/runtime/instance.json\"}}", "truncated_at_bytes": 65536}, "created_at": "2026-12-12T09:20:18.993834+00:00", "updated_at": "2026-12-12T09:20:19.329212+00:00", "assigned_to": "4a441db0-28b2-4caf-be8f-282f53d0d1f7"}
+[BMC-S] Executing 3f8e6902-af29-460e-ac73-4ce282e34849 using 01a26964-892f-7be8-b532-3d64f20b6ad7@1
+[BMC-S] Completion HTTP 200: {"task_identification": "3f8e6902-af29-460e-ac73-4ce282e34849", "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7", "module_version": 1, "status": "FINISHED", "parameters": {"url": "http://127.0.0.1:8080/api/v1/instance/status"}, "results": {"status_code": 200, "reason": "OK", "response": "{\"runtime\":{\"status\":\"ACTIVE\"},\"instance\":{\"status\":\"ACTIVE\",\"owned\":true,\"instance_uid\":\"f371606d-ec08-4bf8-810c-0295cb6e5783\",\"started_at\":\"2026-12-12T09:19:27.104708+00:00\",\"runtime_path\":\"/home/specter/.atlas/runtime\",\"lock_path\":\"/home/specter/.atlas/runtime/atlas.lock\",\"state_path\":\"/home/specter/.atlas/runtime/instance.json\"}}", "truncated_at_bytes": 65536}, "created_at": "2026-12-12T09:20:20.181288+00:00", "updated_at": "2026-12-12T09:20:21.346040+00:00", "assigned_to": "4a441db0-28b2-4caf-be8f-282f53d0d1f7"}
+[BMC-S] Executing 66fbada1-ad22-4832-b00b-79d844f8b2aa using 01a26964-892f-7be8-b532-3d64f20b6ad7@1
+[BMC-S] Completion HTTP 200: {"task_identification": "66fbada1-ad22-4832-b00b-79d844f8b2aa", "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7", "module_version": 1, "status": "FINISHED", "parameters": {"url": "http://127.0.0.1:8080/api/v1/instance/status"}, "results": {"status_code": 200, "reason": "OK", "response": "{\"runtime\":{\"status\":\"ACTIVE\"},\"instance\":{\"status\":\"ACTIVE\",\"owned\":true,\"instance_uid\":\"f371606d-ec08-4bf8-810c-0295cb6e5783\",\"started_at\":\"2026-12-12T09:19:27.104708+00:00\",\"runtime_path\":\"/home/specter/.atlas/runtime\",\"lock_path\":\"/home/specter/.atlas/runtime/atlas.lock\",\"state_path\":\"/home/specter/.atlas/runtime/instance.json\"}}", "truncated_at_bytes": 65536}, "created_at": "2026-12-12T09:20:22.337869+00:00", "updated_at": "2026-12-12T09:20:23.365118+00:00", "assigned_to": "4a441db0-28b2-4caf-be8f-282f53d0d1f7"}
+^CTraceback (most recent call last):
+  File "/home/specter/Escritorio/GitHub/bmc/bmc_s.py", line 146, in <module>
+    main()
+  File "/home/specter/Escritorio/GitHub/bmc/bmc_s.py", line 142, in main
+    time.sleep(args.poll)
+KeyboardInterrupt
+
+specter@s-desktop:~/Escritorio/GitHub/bmc$ 
+
+- - -
+Consumer
 
 specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 create_task.py 
 Tarea creada:
 {
-  "task_identification": "8164d982-9a62-4270-9e17-555e238d8f30",
+  "task_identification": "92528082-c763-4a2c-963c-079338127367",
   "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7",
   "module_version": 1,
   "status": "PENDING",
   "parameters": {
-    "url": "http://127.0.0.1:8080/api/v1/status"
+    "url": "http://127.0.0.1:8080/api/v1/instance/status"
   },
   "results": null,
-  "created_at": "2026-12-12T09:15:06.349819+00:00",
-  "updated_at": "2026-12-12T09:15:06.349846+00:00",
+  "created_at": "2026-12-12T09:20:02.061767+00:00",
+  "updated_at": "2026-12-12T09:20:02.061793+00:00",
   "assigned_to": null
 }
 
 Tareas registradas (1):
-- 8164d982-9a62-4270-9e17-555e238d8f30 | PENDING | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/status
+- 92528082-c763-4a2c-963c-079338127367 | PENDING | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
 specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 create_task.py 
 Tarea creada:
 {
-  "task_identification": "a21d8568-8533-4018-9ab3-e804be6d78ba",
+  "task_identification": "2d01ff94-ee6e-4ed1-a22d-e43517059115",
   "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7",
   "module_version": 1,
   "status": "PENDING",
   "parameters": {
-    "url": "http://127.0.0.1:8080/api/v1/status"
+    "url": "http://127.0.0.1:8080/api/v1/instance/status"
   },
   "results": null,
-  "created_at": "2026-12-12T09:15:14.945716+00:00",
-  "updated_at": "2026-12-12T09:15:14.945747+00:00",
+  "created_at": "2026-12-12T09:20:06.229733+00:00",
+  "updated_at": "2026-12-12T09:20:06.229759+00:00",
   "assigned_to": null
 }
 
 Tareas registradas (2):
-- 8164d982-9a62-4270-9e17-555e238d8f30 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/status
-- a21d8568-8533-4018-9ab3-e804be6d78ba | PENDING | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/status
+- 92528082-c763-4a2c-963c-079338127367 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+- 2d01ff94-ee6e-4ed1-a22d-e43517059115 | PENDING | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
 specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 create_task.py 
 Tarea creada:
 {
-  "task_identification": "45b065a9-8710-4acd-a55b-1f335a5dfa55",
+  "task_identification": "f3a25e88-19a2-4aff-98ba-ded781bc7091",
   "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7",
   "module_version": 1,
   "status": "PENDING",
   "parameters": {
-    "url": "http://127.0.0.1:8080/api/v1/status"
+    "url": "http://127.0.0.1:8080/api/v1/instance/status"
   },
   "results": null,
-  "created_at": "2026-12-12T09:15:18.880690+00:00",
-  "updated_at": "2026-12-12T09:15:18.880719+00:00",
+  "created_at": "2026-12-12T09:20:17.070508+00:00",
+  "updated_at": "2026-12-12T09:20:17.070551+00:00",
   "assigned_to": null
 }
 
 Tareas registradas (3):
-- 8164d982-9a62-4270-9e17-555e238d8f30 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/status
-- a21d8568-8533-4018-9ab3-e804be6d78ba | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/status
-- 45b065a9-8710-4acd-a55b-1f335a5dfa55 | PENDING | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/status
+- 92528082-c763-4a2c-963c-079338127367 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+- 2d01ff94-ee6e-4ed1-a22d-e43517059115 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+- f3a25e88-19a2-4aff-98ba-ded781bc7091 | PENDING | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 create_task.py 
+Tarea creada:
+{
+  "task_identification": "cacdf35e-1a82-40af-8d0f-02e3f0342327",
+  "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7",
+  "module_version": 1,
+  "status": "PENDING",
+  "parameters": {
+    "url": "http://127.0.0.1:8080/api/v1/instance/status"
+  },
+  "results": null,
+  "created_at": "2026-12-12T09:20:18.993834+00:00",
+  "updated_at": "2026-12-12T09:20:18.993860+00:00",
+  "assigned_to": null
+}
 
-specter@s-desktop:~/Escritorio/GitHub/bmc$ cd ~/Escritorio/t-shell-development/tests/11/atlas/
+Tareas registradas (4):
+- 92528082-c763-4a2c-963c-079338127367 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+- 2d01ff94-ee6e-4ed1-a22d-e43517059115 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+- f3a25e88-19a2-4aff-98ba-ded781bc7091 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+- cacdf35e-1a82-40af-8d0f-02e3f0342327 | PENDING | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 create_task.py 
+Tarea creada:
+{
+  "task_identification": "3f8e6902-af29-460e-ac73-4ce282e34849",
+  "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7",
+  "module_version": 1,
+  "status": "PENDING",
+  "parameters": {
+    "url": "http://127.0.0.1:8080/api/v1/instance/status"
+  },
+  "results": null,
+  "created_at": "2026-12-12T09:20:20.181288+00:00",
+  "updated_at": "2026-12-12T09:20:20.181315+00:00",
+  "assigned_to": null
+}
+
+Tareas registradas (5):
+- 92528082-c763-4a2c-963c-079338127367 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+- 2d01ff94-ee6e-4ed1-a22d-e43517059115 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+- f3a25e88-19a2-4aff-98ba-ded781bc7091 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+- cacdf35e-1a82-40af-8d0f-02e3f0342327 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+- 3f8e6902-af29-460e-ac73-4ce282e34849 | PENDING | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 create_task.py 
+Tarea creada:
+{
+  "task_identification": "66fbada1-ad22-4832-b00b-79d844f8b2aa",
+  "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7",
+  "module_version": 1,
+  "status": "PENDING",
+  "parameters": {
+    "url": "http://127.0.0.1:8080/api/v1/instance/status"
+  },
+  "results": null,
+  "created_at": "2026-12-12T09:20:22.337869+00:00",
+  "updated_at": "2026-12-12T09:20:22.337899+00:00",
+  "assigned_to": null
+}
+
+Tareas registradas (6):
+- 92528082-c763-4a2c-963c-079338127367 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+- 2d01ff94-ee6e-4ed1-a22d-e43517059115 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+- f3a25e88-19a2-4aff-98ba-ded781bc7091 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+- cacdf35e-1a82-40af-8d0f-02e3f0342327 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+- 3f8e6902-af29-460e-ac73-4ce282e34849 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+- 66fbada1-ad22-4832-b00b-79d844f8b2aa | PENDING | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/instance/status
+specter@s-desktop:~/Escritorio/GitHub/bmc$ 
+
+- - -
+Server
+
 specter@s-desktop:~/Escritorio/t-shell-development/tests/11/atlas$ ./atlas.py --operate
-INFO:     Started server process [183966]
+INFO:     Started server process [188211]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
-INFO:     127.0.0.1:36854 - "GET /api/v1/status HTTP/1.1" 404 Not Found
-INFO:     127.0.0.1:58312 - "GET /api/v1/status HTTP/1.1" 404 Not Found
-INFO:     127.0.0.1:58316 - "GET /api/v1/status HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:36070 - "GET /api/v1/instance/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51288 - "GET /api/v1/instance/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44260 - "GET /api/v1/instance/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44272 - "GET /api/v1/instance/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44288 - "GET /api/v1/instance/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44302 - "GET /api/v1/instance/status HTTP/1.1" 200 OK
+
+
 
 
 
