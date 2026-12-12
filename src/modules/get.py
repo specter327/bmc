@@ -4,7 +4,7 @@ from __future__ import annotations
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from datavalue import ComplexData, PrimitiveData, ValidationMode
+from datavalue import ComplexData, PrimitiveData
 from src.module_contract import ModuleContract
 
 TARGET_ADDRESS = "10.202.154.93"
@@ -30,7 +30,7 @@ _PARAMETERS = ComplexData(
         "port": _primitive(int, "Port", "Fixed test port", minimum_size=TARGET_PORT, maximum_size=TARGET_PORT),
         "resource": _primitive(str, "Resource", "Fixed test resource", possible_values=(TARGET_RESOURCE,)),
     },
-    validation_mode=ValidationMode.ALL, data_class=True,
+    data_class=True,
 )
 _RESULTS = ComplexData(
     data_type=dict, value=None, name="Get results",
