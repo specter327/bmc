@@ -54,14 +54,13 @@ RESULTS_SCHEMA = complex_mapping(
 )
 
 
-def capability(version=1, parameters=None, results=None):
+def capability(version=1, parameters=None, results=None, identification="module.example"):
     return f"""
-class ModuleContract:
-    pass
+from src.module_contract import ModuleContract
 
 class ExampleModule(ModuleContract):
     CAPABILITY = {{
-        "module_identification": "module.example",
+        "module_identification": "{identification}",
         "module_version": {version},
         "module_name": "Example",
         "module_description": "DataValue-backed test capability",
@@ -85,7 +84,7 @@ class CapabilitySourceTests(unittest.TestCase):
         path.write_text(source, encoding="utf-8")
         return path
 
-    def test_discovers_literal_declaration_and_restores_datavalue_schemas(self):
+    def test_discovers_declaration_and_restores_datavalue_schemas(self):
         path = self.write_module("example.py", capability())
         source = CapabilitySource(self.root)
 
@@ -111,6 +110,72 @@ class CapabilitySourceTests(unittest.TestCase):
         CapabilitySource(self.root).load()
 
         self.assertTrue(marker.exists())
+
+    def test_repeated_load_does_not_reexecute_cached_modules(self):
+        marker = self.root / "executed.txt"
+        source_code = (
+            f"open({str(marker)!r}, 'a', encoding='utf-8').write('x')\n"
+            + capability()
+        )
+        self.write_module("example.py", source_code)
+        source = CapabilitySource(self.root)
+
+        source.load()
+        source.load()
+
+        self.assertEqual(marker.read_text(encoding="utf-8"), "x")
+
+    def test_package_relative_imports_are_supported(self):
+        self.write_module("nested/__init__.py", '"""Test capability package."""\n')
+        self.write_module(
+            "nested/contract.py",
+            "from src.module_contract import ModuleContract\n",
+        )
+        module_source = capability().replace(
+            "from src.module_contract import ModuleContract",
+            "from .contract import ModuleContract",
+        )
+        self.write_module("nested/example.py", module_source)
+
+        modules = CapabilitySource(self.root).load()
+
+        self.assertEqual([item.module_identification for item in modules],
+                         ["module.example"])
+
+    def test_same_named_foreign_base_is_not_accepted(self):
+        source_code = """
+class ModuleContract:
+    pass
+
+class ForeignModule(ModuleContract):
+    CAPABILITY = {"not": "a BMC declaration"}
+"""
+        self.write_module("foreign.py", source_code)
+
+        self.assertEqual(CapabilitySource(self.root).load(), ())
+
+    def test_classes_imported_from_helpers_are_not_discovered_twice(self):
+        self.write_module("support.py", capability())
+        self.write_module("consumer.py", "from .support import ExampleModule\n")
+
+        modules = CapabilitySource(self.root).load()
+
+        self.assertEqual(len(modules), 1)
+        self.assertEqual(modules[0].module_identification, "module.example")
+
+    def test_multiple_capability_classes_in_one_file_are_discovered(self):
+        first = capability()
+        second = capability(identification="module.second").replace(
+            "class ExampleModule", "class SecondModule"
+        )
+        self.write_module("multiple.py", first + "\n" + second)
+
+        modules = CapabilitySource(self.root).load()
+
+        self.assertEqual(
+            {item.module_identification for item in modules},
+            {"module.example", "module.second"},
+        )
 
     def test_data_value_constraints_are_enforced(self):
         self.write_module("example.py", capability())
@@ -153,6 +218,8 @@ class CapabilitySourceTests(unittest.TestCase):
         self.write_module(
             "example.py",
             """
+from src.module_contract import ModuleContract
+
 class ExampleModule(ModuleContract):
     CAPABILITY = build_capability()
 """,
