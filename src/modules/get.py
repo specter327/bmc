@@ -39,7 +39,7 @@ _RESULTS = ComplexData(
         "status_code": _primitive(int, "Status code", "HTTP response status", minimum_size=100, maximum_size=599),
         "response": _primitive(str, "Response", "Response body, limited to 64 KiB"),
     },
-    validation_mode=ValidationMode.ALL, data_class=True,
+data_class=True,
 )
 
 
