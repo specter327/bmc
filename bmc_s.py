@@ -1,193 +1,78 @@
 #!/usr/bin/env python3
-"""BMC-S monolithic prototype. Python 3.10+, standard library only."""
+"""BMC-S connectivity diagnostic for the fixed BMC-O test endpoint.
+
+This test client only performs GET /api/v1/health. It does not claim,
+receive, or execute tasks and does not submit results.
+"""
 from __future__ import annotations
 
 import argparse
-import http.client
 import json
-import threading
-import time
-import uuid
-from pathlib import Path
-from urllib.parse import urlparse
-from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
-ORCHESTRATOR = "127.0.0.1"
-ORCHESTRATOR_PORT = 12221
-MODULES_FILE = Path(__file__).with_name("modules.json")
-MAX_RESPONSE = 64 * 1024
-PRINT_LOCK = threading.Lock()
-
-# Installed implementations. An entry is executable only when its version
-# exactly matches the shared module repository.
-MODULE_IMPLEMENTATIONS = {
-    "01a26964-892f-7be8-b532-3d64f20b6ad7": {
-        "module_version": 1,
-        "execute": "http_get"
-    }
-}
-REPOSITORY = {
-    item["module_identification"]: item
-    for item in json.loads(MODULES_FILE.read_text(encoding="utf-8"))["modules"]
-}
+DEFAULT_ORCHESTRATOR = "10.202.154.93"
+DEFAULT_PORT = 12221
+MAX_RESPONSE = 16 * 1024
 
 
-def log(server_id: str, message: str):
-    with PRINT_LOCK:
-        print(f"[BMC-S:{server_id[:8]}] {message}", flush=True)
-
-
-def api(method: str, path: str, payload=None):
-    data = json.dumps(payload).encode() if payload is not None else None
-    request = Request(
-        f"http://{ORCHESTRATOR}:{ORCHESTRATOR_PORT}{path}",
-        data=data,
-        method=method,
-        headers={"Content-Type": "application/json"}
-    )
+def check_orchestrator(base_url: str, timeout: float) -> dict:
+    url = base_url.rstrip("/") + "/api/v1/health"
+    request = Request(url, method="GET", headers={"Accept": "application/json"})
     try:
-        with urlopen(request, timeout=5) as response:
+        with urlopen(request, timeout=timeout) as response:
             raw = response.read(MAX_RESPONSE)
-            return response.status, json.loads(raw) if raw else None
+            if response.status != 200:
+                raise RuntimeError(f"BMC-O health check returned HTTP {response.status}")
     except HTTPError as exc:
-        raw = exc.read(MAX_RESPONSE)
-        try:
-            return exc.code, json.loads(raw) if raw else None
-        except json.JSONDecodeError:
-            return exc.code, {"error": raw.decode(errors="replace")}
+        raise RuntimeError(f"BMC-O health check returned HTTP {exc.code}") from exc
     except URLError as exc:
-        raise RuntimeError(f"Cannot reach BMC-O: {exc}") from exc
+        raise RuntimeError(f"Cannot reach BMC-O at {base_url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise RuntimeError(f"Connection to BMC-O timed out: {base_url}") from exc
 
-
-def installed_compatible_modules():
-    compatible = {}
-    for module_id, implementation in MODULE_IMPLEMENTATIONS.items():
-        definition = REPOSITORY.get(module_id)
-        if definition and definition["module_version"] == implementation["module_version"]:
-            compatible[module_id] = implementation
-    return compatible
-
-
-def execute_http_get(parameters: dict) -> dict:
-    target = parameters.get("url")
-    parsed = urlparse(target or "")
-    # This prototype intentionally supports only the local fixture endpoint.
-    if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1"
-            or parsed.port != 8080 or parsed.username or parsed.password):
-        raise ValueError("Only http://127.0.0.1:8080 targets are permitted")
-    path = parsed.path or "/"
-    if parsed.query:
-        path += "?" + parsed.query
-    connection = http.client.HTTPConnection("127.0.0.1", 8080, timeout=3)
     try:
-        connection.request("GET", path, headers={"User-Agent": "BMC-S/0.1"})
-        response = connection.getresponse()
-        body = response.read(MAX_RESPONSE)
-        return {
-            "status_code": response.status,
-            "reason": response.reason,
-            "response": body.decode("utf-8", errors="replace"),
-            "truncated_at_bytes": MAX_RESPONSE
-        }
-    finally:
-        connection.close()
+        payload = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("BMC-O returned an invalid JSON health response") from exc
+
+    if not isinstance(payload, dict):
+        raise RuntimeError("BMC-O health response must be a JSON object")
+    if payload.get("service") != "BMC-O" or payload.get("status") != "ok":
+        raise RuntimeError(f"Unexpected BMC-O health response: {payload}")
+    return payload
 
 
-def run_once(compatible: dict, server_id: str) -> bool:
-    for module_id, implementation in compatible.items():
-        definition = REPOSITORY[module_id]
-        claim = {
-            "module_identification": module_id,
-            "module_version": definition["module_version"],
-            "server_identification": server_id
-        }
-        status, task = api("POST", "/api/v1/tasks/claim", claim)
-        if status == 204:
-            continue
-        if status != 200:
-            log(server_id, f"Claim rejected: HTTP {status}: {task}")
-            continue
-
-        task_id = task["task_identification"]
-        log(server_id, f"Executing {task_id} using {module_id}@{definition['module_version']}")
-        try:
-            if implementation["execute"] == "http_get":
-                results = execute_http_get(task["parameters"])
-            else:
-                raise RuntimeError("No implementation registered")
-        except Exception as exc:
-            results = {"error": str(exc)}
-
-        finish = {"server_identification": server_id, "results": results}
-        finish_status, finished = api(
-            "POST", f"/api/v1/tasks/{task_id}/finish", finish
-        )
-        log(server_id, f"Completion HTTP {finish_status}: {json.dumps(finished, ensure_ascii=False)}")
-        return True
-    return False
-
-
-def worker(server_id: str, compatible: dict, poll: float, once: bool,
-           stop_event: threading.Event):
-    log(server_id, f"Worker started; compatible modules: {len(compatible)}")
-    while not stop_event.is_set():
-        try:
-            worked = run_once(compatible, server_id)
-        except RuntimeError as exc:
-            log(server_id, str(exc))
-            worked = False
-
-        if once:
-            break
-        if not worked:
-            stop_event.wait(poll)
-    log(server_id, "Worker stopped")
-
-
-def main():
-    parser = argparse.ArgumentParser(description="BMC-S local test server")
-    parser.add_argument("--poll", type=float, default=2.0, help="poll interval in seconds")
-    parser.add_argument("--once", action="store_true",
-                        help="each worker claims at most one task, then exits")
-    parser.add_argument("--threads", type=int, default=1,
-                        help="number of concurrent BMC-S workers (default: 1)")
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="BMC-S connectivity diagnostic; health check only"
+    )
+    parser.add_argument(
+        "--orchestrator",
+        default=DEFAULT_ORCHESTRATOR,
+        help=f"BMC-O IPv4 address or hostname (default: {DEFAULT_ORCHESTRATOR})",
+    )
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--timeout", type=float, default=5.0)
     args = parser.parse_args()
 
-    if args.poll < 0.2:
-        parser.error("--poll must be at least 0.2 seconds")
-    if args.threads < 1:
-        parser.error("--threads must be at least 1")
+    if not 1 <= args.port <= 65535:
+        parser.error("--port must be between 1 and 65535")
+    if args.timeout <= 0:
+        parser.error("--timeout must be greater than 0")
 
-    compatible = installed_compatible_modules()
-    if not compatible:
-        raise SystemExit("No compatible module implementation found in modules.json")
-
-    stop_event = threading.Event()
-    workers = []
-    log("manager", f"Launching {args.threads} worker(s); poll interval: {args.poll}s")
-
-    for index in range(args.threads):
-        # Each worker represents a distinct logical BMC-S server.
-        server_id = str(uuid.uuid4())
-        thread = threading.Thread(
-            target=worker,
-            args=(server_id, compatible, args.poll, args.once, stop_event),
-            name=f"BMC-S-{index + 1}",
-            daemon=True
-        )
-        workers.append(thread)
-        thread.start()
-
+    base_url = f"http://{args.orchestrator}:{args.port}"
     try:
-        for thread in workers:
-            thread.join()
-    except KeyboardInterrupt:
-        log("manager", "Shutdown requested")
-        stop_event.set()
-        for thread in workers:
-            thread.join()
+        health = check_orchestrator(base_url, args.timeout)
+    except RuntimeError as exc:
+        print(f"[BMC-S] ERROR: {exc}")
+        return 1
+
+    print(f"[BMC-S] BMC-O reachable: {base_url}")
+    print(f"[BMC-S] Service status: {health['status']}")
+    print("[BMC-S] Diagnostic completed; no tasks were requested or executed.")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

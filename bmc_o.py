@@ -10,7 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-HOST = "127.0.0.1"
+# Listen on every local interface so a tethered BMC-S device can reach the API.
+HOST = "0.0.0.0"
 PORT = 12221
 MODULES_FILE = Path(__file__).with_name("modules.json")
 MAX_BODY = 64 * 1024
@@ -152,4 +153,5 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     print(f"[BMC-O] Modules loaded: {len(MODULES)}")
     print(f"[BMC-O] Listening on http://{HOST}:{PORT}")
+    print("[BMC-O] Bound to all interfaces; restrict access with the host firewall.")
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

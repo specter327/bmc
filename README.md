@@ -23,6 +23,10 @@ La matriz de compatibilidad del proyecto está definida en [docs/compatibility.m
 
 La composición prevista de BMC-O y BMC-S, sus interfaces, parámetros de ejecución y ciclos de vida se documentan en [docs/application-architecture.md](docs/application-architecture.md).
 
+## Conexión de prueba entre dispositivos
+
+La primera prueba utiliza una dirección fija para BMC-O sobre USB tethering. BMC-O escucha en `0.0.0.0:12221` y BMC-S apunta a `http://10.202.154.93:12221`. Consulta [docs/discovery.md](docs/discovery.md) para los detalles del entorno de prueba.
+
 ## Configuración de KnowledgeSource
 
 Instalar dependencias:
