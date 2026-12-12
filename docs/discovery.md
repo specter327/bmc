@@ -1,50 +1,31 @@
-# Descubrimiento dinámico de BMC-O
+# Conexión de prueba entre BMC-S y BMC-O
 
-## Propósito y alcance
+## Topología
 
-El descubrimiento permite que BMC-S localice la API de aplicación de una instancia BMC-O en una red IPv4 local. El primer escenario previsto es USB tethering entre un computador y un dispositivo Termux.
+La primera prueba utiliza USB tethering entre el computador y el celular:
 
-No se descubren ni ejecutan tareas mediante UDP. El protocolo únicamente anuncia la identidad de aplicación y el endpoint HTTP de BMC-O.
+- BMC-O (computador): `10.202.154.93`
+- BMC-S (celular): `10.202.154.100`
+- API de BMC-O: `http://10.202.154.93:12221`
 
-## Transporte
+Estas direcciones corresponden al entorno de prueba actual. No son valores universales para otros despliegues.
 
-- UDP broadcast IPv4, puerto predeterminado `37020/udp`.
-- BMC-O escucha en las interfaces IPv4 locales.
-- BMC-S enumera interfaces IPv4 activas con capacidad broadcast y envía una solicitud por cada interfaz.
-- BMC-O obtiene la dirección local de retorno usando la ruta hacia el emisor; no anuncia una IP fija.
-- API HTTP predeterminada: puerto `12221`, configurable en BMC-O.
+## BMC-O
 
-En el escenario de prueba, el computador tiene `10.202.154.93/24` y el celular `10.202.154.100/24`. Esas direcciones no se codifican en el protocolo.
+El servidor HTTP de prueba escucha en `0.0.0.0:12221`, es decir, en todas las interfaces IPv4 disponibles. Esto permite que BMC-S acceda a través de la interfaz USB tethering.
 
-## Autenticación y validación
+El firewall del computador debe permitir conexiones TCP entrantes al puerto `12221` desde la red de tethering. Como el servidor escucha en todas las interfaces, el despliegue debe restringir el acceso mediante firewall.
 
-Cada mensaje incluye HMAC-SHA256 calculado sobre JSON canónico. La clave se configura mediante `BMC_DISCOVERY_SECRET` y debe contener al menos 32 bytes. El cliente valida:
+## BMC-S
 
-- Firma HMAC.
-- Identificador de protocolo y versión.
-- Tipo de mensaje y aplicación `BMC-O`.
-- Nonce aleatorio de la solicitud, para impedir respuestas no solicitadas/reproducidas.
-- Marca temporal con tolerancia de 30 segundos.
-- Esquema básico del endpoint y versión de API.
+El cliente utiliza como endpoint fijo:
 
-La misma clave debe instalarse explícitamente en ambos dispositivos a través de un canal seguro. No debe incluirse en el repositorio ni transmitirse por UDP. HMAC autentica a los participantes que comparten la clave; no sustituye TLS para el tráfico HTTP de la API.
-
-## Configuración
-
-Generar una clave fuera del repositorio:
-
-```sh
-python -c "import secrets; print(secrets.token_hex(32))"
+```
+http://10.202.154.93:12221
 ```
 
-Configurar el mismo valor como `BMC_DISCOVERY_SECRET` en ambos dispositivos. En BMC-O, configurar también `BMC_O_INSTANCE_ID` si se desea una identidad estable y `BMC_O_API_PORT` para el puerto de la API.
+Puede comprobar la conectividad consultando `GET /api/v1/health`. La configuración fija evita depender de broadcast, enumeración de interfaces o secretos compartidos para descubrimiento.
 
-## Integración
+## Alcance
 
-El servicio `BMCODiscoveryServer` debe iniciarse y detenerse dentro del ciclo de vida de BMC-O, junto con su ASGIServer. BMC-S invoca `discover_bmc_o()` y usa el endpoint devuelto como destino de su cliente de API.
-
-Esta entrega proporciona el componente de protocolo reutilizable. La composición de aplicación documentada todavía no está implementada en el repositorio, por lo que el arranque automático en los entrypoints BMC-O/BMC-S queda pendiente de esa integración.
-
-## Dependencias y límites
-
-Requiere `psutil` para enumerar interfaces IPv4 multiplataforma. El alcance de implementación actual se limita a redes IPv4 broadcast y a la primera prueba en Termux/GNU/Linux. Redes aisladas de clientes, VPN, redes móviles del operador y redes que bloqueen broadcast no son descubiertas por este mecanismo.
+Esta configuración únicamente establece la dirección de la API. No realiza descubrimiento automático ni modifica por sí misma el comportamiento funcional del cliente.
