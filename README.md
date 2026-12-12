@@ -8,7 +8,7 @@ BMC es un proyecto de software modular con una arquitectura centralizada.
 
 - **BMC-O (Orchestrator):** componente de orquestación.
 - **BMC-S (Server):** componente servidor.
-- **CapabilitySource:** catálogo autoritativo de metadatos y contratos de módulos. Consulta [docs/capability-source.md](docs/capability-source.md).
+- **CapabilitySource:** catálogo autoritativo que descubre metadatos y contratos mediante análisis estático del código Python. Consulta [docs/capability-source.md](docs/capability-source.md).
 
 ## Objetivo de compatibilidad
 
