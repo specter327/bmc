@@ -32,8 +32,9 @@ La función realiza una recopilación local y no transmite datos ni contacta con
 
 Los métodos `from_dict` y `from_json` validan la estructura de los perfiles y entidades. Se rechazan tipos incorrectos, valores RAM negativos, interfaces mal formadas, roles no reconocidos y secciones requeridas ausentes. Los valores explícitamente desconocidos (`UNKNOWN`) se conservan.
 
-Ejecutar las pruebas unitarias desde la raíz del repositorio:
+Instalar la dependencia de UUIDv7 y ejecutar las pruebas unitarias desde la raíz del repositorio:
 
+    python -m pip install -r requirements.txt
     python -m unittest discover -s tests -v
 
 ## Límites
