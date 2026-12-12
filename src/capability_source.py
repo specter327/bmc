@@ -1,18 +1,35 @@
-"""Authoritative metadata-only catalog of BMC capabilities.
+"""Static, code-based discovery of BMC capability declarations.
 
-CapabilitySource reads declarative JSON manifests and never imports or executes
-module code. Execution is deliberately outside this component.
+Python source is parsed with ast; discovered modules are never imported or
+executed by CapabilitySource.
 """
 from __future__ import annotations
 
-import json
+import ast
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from types import MappingProxyType
+from typing import Any, Mapping
 
 
 class CapabilitySourceError(ValueError):
-    """Raised when a capability manifest or catalog is invalid."""
+    """Raised when a capability declaration or catalog is invalid."""
+
+
+def _freeze(value: Any) -> Any:
+    if isinstance(value, dict):
+        return MappingProxyType({key: _freeze(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return tuple(_freeze(item) for item in value)
+    return value
+
+
+def _thaw(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {key: _thaw(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [_thaw(item) for item in value]
+    return value
 
 
 @dataclass(frozen=True)
@@ -21,34 +38,70 @@ class CapabilityModule:
     module_version: int
     module_name: str
     module_description: str
-    parameters: dict[str, Any]
-    results: dict[str, Any]
+    parameters: Mapping[str, Any]
+    results: Mapping[str, Any]
+    source_path: str
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "CapabilityModule":
-        if not isinstance(data, dict):
-            raise CapabilitySourceError("A module manifest must be an object")
-        identification = data.get("module_identification")
-        version = data.get("module_version")
-        name = data.get("module_name")
-        description = data.get("module_description")
-        parameters = data.get("parameters")
-        results = data.get("results")
+    def from_declaration(
+        cls, declaration: Any, source_path: str
+    ) -> "CapabilityModule":
+        if not isinstance(declaration, dict):
+            raise CapabilitySourceError(
+                f"CAPABILITY in {source_path} must be a literal dictionary"
+            )
+
+        required = (
+            "module_identification",
+            "module_version",
+            "module_name",
+            "module_description",
+            "parameters",
+            "results",
+        )
+        missing = [key for key in required if key not in declaration]
+        if missing:
+            raise CapabilitySourceError(
+                f"CAPABILITY in {source_path} is missing: {', '.join(missing)}"
+            )
+
+        identification = declaration["module_identification"]
+        version = declaration["module_version"]
+        name = declaration["module_name"]
+        description = declaration["module_description"]
+        parameters = declaration["parameters"]
+        results = declaration["results"]
 
         if not isinstance(identification, str) or not identification.strip():
-            raise CapabilitySourceError("module_identification must be a non-empty string")
+            raise CapabilitySourceError(
+                f"module_identification in {source_path} must be a non-empty string"
+            )
         if isinstance(version, bool) or not isinstance(version, int) or version < 1:
-            raise CapabilitySourceError("module_version must be a positive integer")
+            raise CapabilitySourceError(
+                f"module_version in {source_path} must be a positive integer"
+            )
         if not isinstance(name, str) or not name.strip():
-            raise CapabilitySourceError("module_name must be a non-empty string")
+            raise CapabilitySourceError(
+                f"module_name in {source_path} must be a non-empty string"
+            )
         if not isinstance(description, str):
-            raise CapabilitySourceError("module_description must be a string")
-        if not isinstance(parameters, dict):
-            raise CapabilitySourceError("parameters must be an object")
-        if not isinstance(results, dict):
-            raise CapabilitySourceError("results must be an object")
+            raise CapabilitySourceError(
+                f"module_description in {source_path} must be a string"
+            )
+        if not isinstance(parameters, dict) or not isinstance(results, dict):
+            raise CapabilitySourceError(
+                f"parameters and results in {source_path} must be dictionaries"
+            )
 
-        return cls(identification, version, name, description, parameters, results)
+        return cls(
+            module_identification=identification,
+            module_version=version,
+            module_name=name,
+            module_description=description,
+            parameters=_freeze(parameters),
+            results=_freeze(results),
+            source_path=source_path,
+        )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -56,15 +109,18 @@ class CapabilityModule:
             "module_version": self.module_version,
             "module_name": self.module_name,
             "module_description": self.module_description,
-            "parameters": self.parameters,
-            "results": self.results,
+            "parameters": _thaw(self.parameters),
+            "results": _thaw(self.results),
+            "source_path": self.source_path,
         }
 
 
 class CapabilitySource:
-    """Expose only the highest declared version for each module identity.
+    """Build the authoritative catalog from Python class declarations.
 
-    Manifests are JSON files named module.json below repository_path.
+    A discoverable class inherits from ModuleContract and declares a literal
+    class attribute named CAPABILITY. The attribute is parsed using ast.literal_eval;
+    no module import, class construction, or operation execution takes place.
     """
 
     def __init__(self, repository_path: str | Path):
@@ -73,8 +129,47 @@ class CapabilitySource:
 
     @property
     def modules(self) -> tuple[CapabilityModule, ...]:
-        return tuple(sorted(self._modules.values(),
-                            key=lambda item: item.module_identification))
+        return tuple(
+            sorted(
+                self._modules.values(),
+                key=lambda item: item.module_identification,
+            )
+        )
+
+    @staticmethod
+    def _is_module_contract(class_node: ast.ClassDef) -> bool:
+        return any(
+            isinstance(base, ast.Name) and base.id == "ModuleContract"
+            or isinstance(base, ast.Attribute) and base.attr == "ModuleContract"
+            for base in class_node.bases
+        )
+
+    @staticmethod
+    def _capability_declaration(class_node: ast.ClassDef, path: Path) -> Any | None:
+        for statement in class_node.body:
+            value = None
+            if isinstance(statement, ast.Assign):
+                if any(
+                    isinstance(target, ast.Name) and target.id == "CAPABILITY"
+                    for target in statement.targets
+                ):
+                    value = statement.value
+            elif isinstance(statement, ast.AnnAssign):
+                if (
+                    isinstance(statement.target, ast.Name)
+                    and statement.target.id == "CAPABILITY"
+                ):
+                    value = statement.value
+
+            if value is not None:
+                try:
+                    return ast.literal_eval(value)
+                except (ValueError, TypeError, SyntaxError) as exc:
+                    raise CapabilitySourceError(
+                        f"CAPABILITY for class {class_node.name} in {path} "
+                        "must contain only Python literals"
+                    ) from exc
+        return None
 
     def load(self) -> tuple[CapabilityModule, ...]:
         if not self.repository_path.exists():
@@ -82,26 +177,55 @@ class CapabilitySource:
                 f"Capability repository does not exist: {self.repository_path}"
             )
         if not self.repository_path.is_dir():
-            raise CapabilitySourceError("Capability repository path must be a directory")
+            raise CapabilitySourceError(
+                "Capability repository path must be a directory"
+            )
 
         candidates: dict[str, CapabilityModule] = {}
-        for manifest_path in sorted(self.repository_path.rglob("module.json")):
+        seen_versions: set[tuple[str, int]] = set()
+
+        for source_path in sorted(self.repository_path.rglob("*.py")):
+            if "__pycache__" in source_path.parts:
+                continue
             try:
-                raw = json.loads(manifest_path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError) as exc:
+                source = source_path.read_text(encoding="utf-8")
+                syntax_tree = ast.parse(source, filename=str(source_path))
+            except (OSError, UnicodeError, SyntaxError) as exc:
                 raise CapabilitySourceError(
-                    f"Cannot read manifest {manifest_path}: {exc}"
+                    f"Cannot inspect Python source {source_path}: {exc}"
                 ) from exc
 
-            module = CapabilityModule.from_dict(raw)
-            current = candidates.get(module.module_identification)
-            if current is None or module.module_version > current.module_version:
-                candidates[module.module_identification] = module
-            elif module.module_version == current.module_version:
-                raise CapabilitySourceError(
-                    "Duplicate module identity and version: "
-                    f"{module.module_identification} v{module.module_version}"
+            for node in ast.walk(syntax_tree):
+                if not isinstance(node, ast.ClassDef):
+                    continue
+                if not self._is_module_contract(node):
+                    continue
+
+                declaration = self._capability_declaration(node, source_path)
+                if declaration is None:
+                    continue
+
+                module = CapabilityModule.from_declaration(
+                    declaration, str(source_path)
                 )
+                identity_version = (
+                    module.module_identification,
+                    module.module_version,
+                )
+                if identity_version in seen_versions:
+                    raise CapabilitySourceError(
+                        "Duplicate module identity and version: "
+                        f"{module.module_identification} "
+                        f"v{module.module_version}"
+                    )
+                seen_versions.add(identity_version)
+
+                current = candidates.get(module.module_identification)
+                if (
+                    current is None
+                    or module.module_version > current.module_version
+                ):
+                    candidates[module.module_identification] = module
 
         self._modules = candidates
         return self.modules
@@ -109,7 +233,9 @@ class CapabilitySource:
     def get(self, module_identification: str) -> CapabilityModule | None:
         return self._modules.get(module_identification)
 
-    def is_compatible(self, module_identification: str, module_version: int) -> bool:
+    def is_compatible(
+        self, module_identification: str, module_version: int
+    ) -> bool:
         authoritative = self.get(module_identification)
         return (
             authoritative is not None
