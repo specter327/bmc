@@ -23,6 +23,10 @@ La matriz de compatibilidad del proyecto está definida en [docs/compatibility.m
 
 La composición prevista de BMC-O y BMC-S, sus interfaces, parámetros de ejecución y ciclos de vida se documentan en [docs/application-architecture.md](docs/application-architecture.md).
 
+## Descubrimiento dinámico de BMC-O
+
+BMC-S puede localizar BMC-O mediante UDP broadcast autenticado en redes IPv4 locales. El protocolo y su configuración se documentan en [docs/discovery.md](docs/discovery.md). La integración con el ciclo de vida de las aplicaciones queda pendiente de implementar la composición BMC-O/BMC-S.
+
 ## Configuración de KnowledgeSource
 
 Instalar dependencias:
