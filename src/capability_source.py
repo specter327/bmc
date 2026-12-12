@@ -19,7 +19,7 @@ class CapabilitySourceError(ValueError):
 def _freeze(value: Any) -> Any:
     if isinstance(value, dict):
         return MappingProxyType({key: _freeze(item) for key, item in value.items()})
-    if isinstance(value, list):
+    if isinstance(value, (list, tuple)):
         return tuple(_freeze(item) for item in value)
     return value
 
@@ -146,8 +146,9 @@ class CapabilitySource:
 
     @staticmethod
     def _capability_declaration(class_node: ast.ClassDef, path: Path) -> Any | None:
+        missing = object()
         for statement in class_node.body:
-            value = None
+            value = missing
             if isinstance(statement, ast.Assign):
                 if any(
                     isinstance(target, ast.Name) and target.id == "CAPABILITY"
@@ -161,7 +162,12 @@ class CapabilitySource:
                 ):
                     value = statement.value
 
-            if value is not None:
+            if value is not missing:
+                if value is None:
+                    raise CapabilitySourceError(
+                        f"CAPABILITY for class {class_node.name} in {path} "
+                        "must be a literal dictionary"
+                    )
                 try:
                     return ast.literal_eval(value)
                 except (ValueError, TypeError, SyntaxError) as exc:
