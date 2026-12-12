@@ -34,9 +34,9 @@ def _operative_system() -> OperativeSystem:
     return OperativeSystem.UNKNOWN
 
 
-def _linux_distribution() -> str:
+def _linux_release() -> dict[str, str]:
     if platform.system().lower() != "linux":
-        return UNKNOWN
+        return {"ID": UNKNOWN, "PRETTY_NAME": UNKNOWN}
     try:
         values = {}
         with open("/etc/os-release", encoding="utf-8") as stream:
@@ -44,9 +44,12 @@ def _linux_distribution() -> str:
                 if "=" in line:
                     key, value = line.rstrip().split("=", 1)
                     values[key] = value.strip().strip('"').strip("'")
-        return values.get("PRETTY_NAME", UNKNOWN) or UNKNOWN
+        return {
+            "ID": values.get("ID", UNKNOWN).lower() or UNKNOWN,
+            "PRETTY_NAME": values.get("PRETTY_NAME", UNKNOWN) or UNKNOWN,
+        }
     except (OSError, UnicodeError):
-        return UNKNOWN
+        return {"ID": UNKNOWN, "PRETTY_NAME": UNKNOWN}
 
 
 def _ram_bytes() -> typing.Union[int, str]:
@@ -124,8 +127,9 @@ def collect_profile(role: str = "BMC-S") -> Profile:
     role = role.upper()
     os_type = _operative_system()
 
+    linux_release = _linux_release()
     if role == "BMC-O":
-        if os_type != OperativeSystem.LINUX or _linux_distribution().lower() != "ubuntu":
+        if os_type != OperativeSystem.LINUX or linux_release["ID"] != "ubuntu":
             raise RuntimeError("BMC-O compatibility is limited to Ubuntu")
     elif role == "BMC-S":
         if os_type not in {
@@ -142,7 +146,7 @@ def collect_profile(role: str = "BMC-S") -> Profile:
     release = platform.release() or UNKNOWN
     details = platform.platform() or UNKNOWN
     if os_type == OperativeSystem.LINUX:
-        details = _linux_distribution()
+        details = linux_release["PRETTY_NAME"]
 
     software = SoftwareProfile(
         operative_system=os_type,
