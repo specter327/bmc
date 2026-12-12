@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 BMC_O = "http://127.0.0.1:12221"
 MODULE_IDENTIFICATION = "01a26964-892f-7be8-b532-3d64f20b6ad7"
 MODULE_VERSION = 1
-TARGET_URL = "http://127.0.0.1:8080/api/v1/status"
+TARGET_URL = "http://127.0.0.1:8080/api/v1/instance/status"
 
 
 def request_json(method, path, payload=None):
