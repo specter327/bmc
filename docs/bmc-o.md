@@ -1,137 +1,44 @@
-# Aplicacion BMC-O
-## Procesos
+# BMC-O — prototipo
 
-### Creacion de tarea
+## Responsabilidad
 
-Responde:
-1. ¿Que modulo?
-2. ¿Que parametros? - Respecto a lo que EL modulo solicita -
-3. Envia solicitud de creacion
+BMC-O es la autoridad del catálogo de capacidades. Descubre e importa los módulos Python ubicados en `src/modules`, publica sus contratos y administra tareas. No ejecuta operaciones de los módulos.
 
-### Solicitud de creacion
+## Descubrimiento de módulos
 
-Solicitud:
-Source -> POST /create-task (JSON body) -> BMC-O -> TaskRegistry
+`src/module_registry.py` recorre el paquete `src.modules` mediante importación dinámica. Cada módulo debe proporcionar una implementación concreta de `ModuleContract`.
 
-Respuesta - 200:
-Source <- TaskIdentification <- BMC-O <- TaskRegistry
+La identificación es estable y la versión es un entero positivo. Si hay varias versiones para una identificación, se conserva únicamente la versión numérica más alta. Dos implementaciones con la misma identificación y versión son un error de catálogo.
 
-### Consulta de tareas
+No se utiliza `modules.json`: el código del módulo y su contrato constituyen la definición de capacidad.
 
-Responde:
-1. ¿Que tareas hay disponibles?
+## Contrato
 
-### Solicitud de tarea
+Cada módulo declara:
 
-Responde:
-1. ¿Me asignas esta tarea? Yo la ejecuto
+- `module_identification`
+- `module_version`
+- `module_name`
+- `module_description`
+- `parameters_schema` (DataValue)
+- `results_schema` (DataValue)
+- `execute(parameters)`
 
-### Finalizacion de tarea
+BMC-O valida los parámetros al crear una tarea y valida los resultados cuando BMC-S finaliza su ejecución.
 
-Responde:
-1. ¿Actualizas el registro? La he finalizado con estos resultados
+## API
 
-## Prototipo
+- `GET /api/v1/health`
+- `GET /api/v1/modules`
+- `GET /api/v1/modules/{module_identification}`
+- `GET /api/v1/tasks`
+- `GET /api/v1/tasks/{task_identification}`
+- `POST /api/v1/tasks`
+- `POST /api/v1/tasks/claim`
+- `POST /api/v1/tasks/{task_identification}/finish`
 
-Un script monolitico escrito en Python.
-1. Despliegua un servidor ASGI con Uvicorn y FastAPI en: 127.0.0.1:12221 (por defecto)
-2. Carga y monta los modulos disponibles
-> Actualmente solo: GET (modules/get.py)
-3. Ofrece los endpoints HTTP: 
-	- GET /tasks -> List[Task]
-	> Consulta TODA la lista de tareas existentes
-	- GET /tasks/pending
-	> Consulta SOLO la lista de tareas pendientes
-	- GET /tasks/finished
-	> Consulta SOLO la lista de tareas finalizadas
-	- GET /task/<\task-identification>
-	> Solicita la informacion especifica de la tarea respectiva
+La reclamación es atómica: una tarea pasa de `PENDING` a `EXECUTING` bajo el mismo bloqueo que protege el registro. Solo el servidor al que se asignó puede reportar su finalización.
 
-	- POST /create-task
-	> Solicita la informacion de la tarea, y la integra al Registro de Tareas
-	- POST /start-task
-	> Solicita la asignacion de una tarea para su ejecucion. Esta operacion RESERVA la tarea (bloqueo atomico excluyente) para brindar idempotencia y proteger ante condiciones de carrera
-	> Incluye: OperationParameters
-	- POST /finish-task
-	> Envia resultados de la ejecucion de una tarea asignada
-	> Incluye: OperationResults
+## Límites del prototipo
 
-Registro de modulos:
-```python
-class ModuleRegistry:
-	modules: dict[Str, Module] = {}
-
-	def exists_module(self, module_identification) -> bool: ...
-	def get_module(self, module_identification) -> Optional[Module]: ...
-	def mount_module(self, module: Module) -> str | bool: ...
-```
-
-Registro de tarea:
-```python
-class TaskRegistry:
-	tasks: dict[str, Task] = {}
-
-	def create_task(self, module_identification, operation_parameters) -> str | bool: ...
-	def exists_task(self, task_identification) -> bool: ...
-	def get_task(self, task_identification) -> Optional[Task]: ...
-```
-
-Parametros de operacion:
-```python
-class OperationParameters: ...
-```
-
-Resultados de operacion:
-```python
-class OperationResults: ...
-```
-
-> Los modelos de parametros de operacion y resultados de operacion DEBEN ser descritos por la operacion. Estos deben ser presentables y serializables en estructura de datos dict, y JSON. Asi, cada operacion indica con detalle que parametros recibe, y que resultados entrega (contrato).
-> Aqui surge una duda pendiente a resolver: ¿Que estructura de datos sirve para representar adecuadamente este tipo de necesidad de especificacion, y validacion? Quizas usemos mi libreria: DataValue (https://github.com/specter327/datavalue)
-
-Operacion:
-```python
-class ModuleContract(ABC):
-	@abstractmethod
-	def verify_parameters(self, parameters: OperationParameters) -> bool: ...
-
-	@abstractmethod
-	def execute(self, parameters: OperationParameters) -> OperationResults: ...
-```
-
-Estado de tarea:
-```python
-class TaskStatus(str, Enum):
-	PENDING = "PENDING"
-	FINISHED = "FINISHED"
-	EXECUTING = "EXECUTING"
-```
-
-Tarea (dataclass):
-```python
-@dataclass
-class Task:
-	task_identification: str # Identificacion aleatoria y unica generada dinamicamente en la creacion de la tarea
-	module_identification: str # Indica: Que modulo se utilizara
-	task_status: TaskStatus # Estatus generico de tarea. Al comienzo: PENDING
-	operation_parameters: dict # Parametros de la tarea. Debe cumplir con el contrato establecido por el modulo respectivo
-	operation_results: Optional[dict] = None # Resultados de la tarea. Debe cumplir con el contrato establecido por el modulo respectivo
-
-	@classmethod
-	def create(cls, module_identification, operation_parameters) -> Task: ...
-	# Al crearse: Valida la existencia del modulo, y valida con el modulo los parametros proporcionados
-
-	# Serializacion -> Almacenamiento y transporte
-	def to_dict(self) -> dict: ...
-	def to_json(self) -> str: ...
-
-	@classmethod
-	def from_dict(cls) -> Task: ...
-	
-	@classmethod
-	def from_json(cls) -> Task: ...
-
-	# Cambio de estado
-	def set_executing(self) -> bool: ...
-	def set_finished(self, results) -> bool: ...
-```
+BMC-O escucha en `127.0.0.1:12221`. El módulo HTTP GET disponible solo puede acceder al servicio de prueba local `127.0.0.1:8080`.
