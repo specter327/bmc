@@ -125,6 +125,18 @@ class CapabilitySourceTests(unittest.TestCase):
 
         self.assertEqual(marker.read_text(encoding="utf-8"), "x")
 
+    def test_repository_package_initializer_is_executed(self):
+        marker = self.root / "package_initialized.txt"
+        self.write_module(
+            "__init__.py",
+            f"from pathlib import Path\nPath({str(marker)!r}).write_text('initialized')\n",
+        )
+        self.write_module("example.py", capability())
+
+        CapabilitySource(self.root).load()
+
+        self.assertEqual(marker.read_text(encoding="utf-8"), "initialized")
+
     def test_package_relative_imports_are_supported(self):
         self.write_module("nested/__init__.py", '"""Test capability package."""\n')
         self.write_module(
