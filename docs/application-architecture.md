@@ -208,7 +208,88 @@ La referencia principal para esta composición es el desarrollo de T-Shell, part
 
 BMC adopta esta arquitectura como base de composición y organización. Los contratos y servicios concretos de Atlas no se consideran automáticamente parte de BMC: cada integración deberá responder a las responsabilidades y necesidades de BMC-O o BMC-S.
 
-## 10. Estado de esta especificación
+## 10. Estructura de código de las aplicaciones
+
+BMC-O y BMC-S adoptarán una organización de código semejante. La estructura física de cada aplicación seguirá una separación entre el punto de entrada, el lanzamiento y composición de la aplicación, las interfaces y los servicios.
+
+La estructura de referencia es:
+
+```text
+bmc-X/
+ bmc-x.py                 # Entrypoint
+ launcher.py               # Launcher
+ src/
+   app.py                  # Composición de la aplicación
+   interfaces/
+     cli.py
+     webgui.py
+     execution_parameters.py
+     api_client.py
+   services/
+     application/
+       instance/
+       storage/
+       ...
+     bmcx/
+       ...
+```
+
+La notación `bmc-X` y `bmc-x.py` representa la aplicación concreta correspondiente:
+
+- BMC-O: directorio y ejecutable propios de BMC Orchestrator.
+- BMC-S: directorio y ejecutable propios de BMC Server.
+
+La estructura es una referencia organizativa compartida, no implica que ambos componentes deban contener exactamente las mismas interfaces o servicios. Cada aplicación incorporará únicamente los componentes que correspondan a sus responsabilidades y plataformas objetivo.
+
+### 10.1 Punto de entrada y launcher
+
+- **Entrypoint (`bmc-x.py`):** punto de entrada ejecutable de la aplicación. Su responsabilidad debe mantenerse reducida y delegar el control al launcher.
+- **Launcher (`launcher.py`):** coordina el modo de ejecución solicitado y el inicio del proceso de composición de la aplicación.
+- **Application (`src/app.py`):** define la composición de la aplicación, integrando el núcleo, las plataformas de interfaces y los servicios que correspondan.
+
+La interpretación de parámetros de ejecución se mantiene en `ExecutionParametersInterface`, conforme al contrato definido en este documento. La separación entre entrypoint, launcher y composición evita concentrar el ciclo de vida y la construcción de la aplicación en un único archivo.
+
+### 10.2 Interfaces
+
+El paquete `src/interfaces/` agrupa los adaptadores de interacción de la aplicación:
+
+- `cli.py`: interfaz de línea de comandos.
+- `webgui.py`: interfaz gráfica web, cuando esté disponible para la aplicación.
+- `execution_parameters.py`: interpretación y validación de los parámetros de ejecución.
+- `api_client.py`: cliente para consumir API de otros componentes o servicios cuando corresponda.
+
+La presencia de un módulo en el esquema no significa que deba estar implementado, habilitado o expuesto en todas las aplicaciones. En particular, la disponibilidad de WebGUI y de clientes API dependerá de la composición concreta y de los contratos de integración.
+
+### 10.3 Servicios
+
+El paquete `src/services/` separa los servicios por dominio de responsabilidad:
+
+- `application/`: servicios transversales asociados a la aplicación y a su instancia, por ejemplo `instance/` y `storage/`.
+- `bmcx/`: servicios propios del componente concreto, donde `bmcx` representa BMC-O o BMC-S según la aplicación.
+
+Los subdirectorios mostrados son ilustrativos y podrán ampliarse conforme se definan los servicios. La organización debe conservar la separación entre servicios de aplicación reutilizables y servicios específicos de BMC-O o BMC-S.
+
+## 11. Herencia arquitectónica
+
+La arquitectura de BMC toma como referencias dos niveles de T-Shell, con responsabilidades diferenciadas:
+
+### 11.1 T-Shell Core
+
+El núcleo composicional de BMC se basará en **T-Shell Core**, cuya referencia es:
+
+- [T-Shell Core Library](https://github.com/specter327/t-shell-core-library)
+
+Esta referencia corresponde al modelo de composición del núcleo de aplicación. BMC-O y BMC-S mantendrán sus propias composiciones, servicios e interfaces sobre ese fundamento común.
+
+### 11.2 T-Shell Atlas y Echo
+
+La estructura de aplicación y su organización se basarán en los desarrollos **Atlas y Echo** incluidos en:
+
+- [T-Shell Development — tests/11](https://github.com/specter327/t-shell-development/tree/main/tests/11/)
+
+Estas referencias orientan la organización de la aplicación, la separación de interfaces y servicios y la integración de sus componentes. La adopción se realizará conforme a las necesidades y contratos de BMC; no implica copiar indiscriminadamente todos los componentes de Atlas o Echo ni asumir que ya están integrados en BMC.
+
+## 12. Estado de esta especificación
 
 Este documento registra la dirección arquitectónica acordada. No declara implementadas las plataformas de interfaces, los ciclos de vida, la WebGUI, SCIC-Framework ni SCIC-CLI dentro de BMC.
 
