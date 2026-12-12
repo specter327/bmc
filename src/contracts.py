@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 from datavalue import ComplexData
+from datavalue.exceptions import DataValueException
 
 
 class OperationParameters(dict):
@@ -42,14 +43,13 @@ class ModuleContract(ABC):
     def results_schema(self) -> ComplexData: ...
 
     def _verify(self, value: Any, schema: ComplexData) -> bool:
-        if not isinstance(value, dict):
+        if not isinstance(value, dict) or not isinstance(schema.possible_values, dict):
             return False
-        expected = set(schema.possible_values)
-        if set(value) != expected:
+        if set(value) != set(schema.possible_values):
             return False
         try:
             return schema.validate(value)
-        except (TypeError, ValueError):
+        except (DataValueException, TypeError, ValueError):
             return False
 
     def verify_parameters(self, parameters: OperationParameters | dict) -> bool:
