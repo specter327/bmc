@@ -10,7 +10,17 @@ El componente publica metadatos y contratos de módulos. No orquesta tareas ni e
 
 Una clase se considera candidata cuando hereda de `ModuleContract` y declara un atributo de clase `CAPABILITY` compuesto exclusivamente por literales Python.
 
-Ejemplo:
+La declaración `CAPABILITY` contiene:
+
+- `module_identification`: identificador estático e invariable.
+- `module_version`: entero positivo e incremental.
+- `module_name` y `module_description`.
+- `parameters`: esquema serializado de DataValue.
+- `results`: esquema serializado de DataValue.
+
+Los esquemas son diccionarios literales con la representación nativa de `PrimitiveData.to_dict()` o `ComplexData.to_dict()`. No se construyen instancias DataValue durante el análisis AST.
+
+Ejemplo conceptual de una declaración de módulo:
 
 ```python
 class ExampleModule(ModuleContract):
@@ -20,39 +30,80 @@ class ExampleModule(ModuleContract):
         "module_name": "Example",
         "module_description": "Example capability",
         "parameters": {
-            "type": "object",
-            "properties": {
-                "value": {"type": "string"}
-            }
+            "DATA_TYPE": "dict",
+            "NAME": "Parameters",
+            "DESCRIPTION": None,
+            "VALUE": None,
+            "MAXIMUM_LENGTH": None,
+            "MINIMUM_LENGTH": None,
+            "POSSIBLE_VALUES": {
+                "name": {
+                    "__type__": "PrimitiveData",
+                    "content": {
+                        "DATA_TYPE": "str",
+                        "VALUE": None,
+                        "NAME": "Name",
+                        "DESCRIPTION": None,
+                        "MAXIMUM_LENGTH": None,
+                        "MINIMUM_LENGTH": 1,
+                        "MAXIMUM_SIZE": None,
+                        "MINIMUM_SIZE": None,
+                        "POSSIBLE_VALUES": None,
+                        "REGULAR_EXPRESSION": None,
+                        "DATA_CLASS": True,
+                        "__type__": "PrimitiveData",
+                    },
+                },
+            },
+            "DATA_CLASS": True,
+            "VALIDATION_MODE": "any",
+            "__type__": "ComplexData",
         },
         "results": {
-            "type": "object",
-            "properties": {
-                "ok": {"type": "boolean"}
-            }
+            # Otro esquema serializado PrimitiveData o ComplexData.
         },
     }
 ```
 
-Las claves obligatorias son:
+El ejemplo abrevia el esquema de resultados; en una declaración real, ambos esquemas deben estar completos y ser válidos para DataValue.
 
-- `module_identification`: identificador estático e invariable.
-- `module_version`: entero positivo e incremental.
-- `module_name` y `module_description`.
-- `parameters`: diccionario que describe los parámetros.
-- `results`: diccionario que describe los resultados.
+## Integración con DataValue
 
-Las secciones `parameters` y `results` son datos declarativos escritos directamente en el código del módulo. Su integración con DataValue queda pendiente.
+CapabilitySource depende de `datavalue>=0.1.21,<0.2`.
+
+Durante el descubrimiento:
+
+1. Python source se analiza mediante `ast`.
+2. Se extraen exclusivamente literales con `ast.literal_eval`.
+3. Los esquemas serializados se reconstruyen mediante `PrimitiveData.from_dict()` o `ComplexData.from_dict()`.
+4. Se exige `data_class=True`, porque el contrato debe ser una plantilla reutilizable y no un valor ya instanciado.
+5. Se rechazan tipos de esquema desconocidos o esquemas que DataValue no pueda reconstruir de forma segura.
+
+La reconstrucción usa el mapeo controlado de tipos que implementa DataValue; no se importan clases arbitrarias declaradas en el código inspeccionado.
+
+Cada `CapabilityModule` expone:
+
+- `parameters_schema`: instancia DataValue reconstruida para parámetros.
+- `results_schema`: instancia DataValue reconstruida para resultados.
+- `validate_parameters(value)`: valida parámetros con DataValue.
+- `validate_results(value)`: valida resultados con DataValue.
+
+Las propiedades de esquema reconstruyen una instancia nueva en cada acceso. Así, un consumidor no puede mutar accidentalmente el contrato conservado por el catálogo.
+
+Cuando el esquema raíz es un `ComplexData` de tipo `dict` con reglas de mapeo, CapabilitySource exige que las claves recibidas coincidan exactamente con las declaradas: no se admiten claves ausentes ni adicionales. Después, DataValue valida tipos, restricciones y estructuras anidadas.
+
+Los esquemas se publican en su representación serializada mediante `to_dict()`; no se exponen instancias Python en las respuestas de API.
 
 ## Proceso de descubrimiento
 
 1. CapabilitySource recorre los archivos `.py` del directorio configurado.
-2. Analiza el código fuente mediante el módulo estándar `ast`.
+2. Analiza el código fuente mediante `ast`.
 3. Identifica clases que heredan de `ModuleContract`.
-4. Extrae el atributo literal `CAPABILITY` mediante `ast.literal_eval`.
-5. Valida los metadatos y construye el catálogo en memoria.
+4. Extrae el atributo literal `CAPABILITY`.
+5. Reconstruye y verifica los esquemas DataValue.
+6. Construye el catálogo en memoria.
 
-**No importa módulos, no instancia clases y no ejecuta código encontrado en los archivos.** Las declaraciones que utilicen llamadas a funciones, expresiones ejecutables u otros valores no literales son rechazadas.
+**No importa módulos, no instancia clases de módulo y no ejecuta código encontrado en los archivos.** Las declaraciones que utilicen llamadas a funciones, expresiones ejecutables u otros valores no literales son rechazadas.
 
 Las clases que heredan de `ModuleContract` pero no declaran `CAPABILITY` se ignoran. Las clases ajenas a `ModuleContract` también se ignoran.
 
@@ -62,7 +113,7 @@ Para cada identificación, el catálogo expone únicamente la versión numérica
 
 La repetición de una misma combinación de identificación y versión es un error, incluso cuando existe otra versión superior.
 
-El catálogo es autoritativo. Los consumidores no pueden modificar sus contratos publicados; los metadatos se exponen como estructuras inmutables y las exportaciones se entregan como copias.
+El catálogo es autoritativo. Los metadatos se conservan como estructuras inmutables y las exportaciones se entregan como copias.
 
 ## Uso
 
@@ -73,12 +124,13 @@ source = CapabilitySource("src/modules")
 modules = source.load()
 
 module = source.get("module.example")
-compatible = source.is_compatible("module.example", 1)
+parameters_valid = module.validate_parameters({"name": "node-a"})
+results_valid = module.validate_results({"ok": True})
 ```
 
 ## Límites
 
-- El descubrimiento es estático y metadata-only; no importa ni ejecuta módulos.
+- El descubrimiento es estático; no importa ni ejecuta módulos.
+- DataValue valida contratos declarativos, no implementaciones de ejecución.
 - No implementa cola, asignación, reclamación ni ejecución de tareas.
 - No implementa comunicación entre BMC-O y BMC-S.
-- No integra todavía DataValue.
