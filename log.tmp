@@ -1,0 +1,139 @@
+specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 bmc_s.py 
+[BMC-S] Server identification: 3e134221-9df1-4ccc-b749-6b96998f8bfe
+[BMC-S] Compatible installed modules: 1
+[BMC-S] Executing 8164d982-9a62-4270-9e17-555e238d8f30 using 01a26964-892f-7be8-b532-3d64f20b6ad7@1
+[BMC-S] Completion HTTP 200: {"task_identification": "8164d982-9a62-4270-9e17-555e238d8f30", "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7", "module_version": 1, "status": "FINISHED", "parameters": {"url": "http://127.0.0.1:8080/api/v1/status"}, "results": {"status_code": 404, "reason": "Not Found", "response": "{\"detail\":\"Not Found\"}", "truncated_at_bytes": 65536}, "created_at": "2026-12-12T09:15:06.349819+00:00", "updated_at": "2026-12-12T09:15:07.350057+00:00", "assigned_to": "3e134221-9df1-4ccc-b749-6b96998f8bfe"}
+[BMC-S] Executing a21d8568-8533-4018-9ab3-e804be6d78ba using 01a26964-892f-7be8-b532-3d64f20b6ad7@1
+[BMC-S] Completion HTTP 200: {"task_identification": "a21d8568-8533-4018-9ab3-e804be6d78ba", "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7", "module_version": 1, "status": "FINISHED", "parameters": {"url": "http://127.0.0.1:8080/api/v1/status"}, "results": {"status_code": 404, "reason": "Not Found", "response": "{\"detail\":\"Not Found\"}", "truncated_at_bytes": 65536}, "created_at": "2026-12-12T09:15:14.945716+00:00", "updated_at": "2026-12-12T09:15:15.378397+00:00", "assigned_to": "3e134221-9df1-4ccc-b749-6b96998f8bfe"}
+[BMC-S] Executing 45b065a9-8710-4acd-a55b-1f335a5dfa55 using 01a26964-892f-7be8-b532-3d64f20b6ad7@1
+[BMC-S] Completion HTTP 200: {"task_identification": "45b065a9-8710-4acd-a55b-1f335a5dfa55", "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7", "module_version": 1, "status": "FINISHED", "parameters": {"url": "http://127.0.0.1:8080/api/v1/status"}, "results": {"status_code": 404, "reason": "Not Found", "response": "{\"detail\":\"Not Found\"}", "truncated_at_bytes": 65536}, "created_at": "2026-12-12T09:15:18.880690+00:00", "updated_at": "2026-12-12T09:15:19.400675+00:00", "assigned_to": "3e134221-9df1-4ccc-b749-6b96998f8bfe"}
+[BMC-S] Cannot reach BMC-O: <urlopen error [Errno 111] Connection refused>
+^CTraceback (most recent call last):
+  File "/home/specter/Escritorio/GitHub/bmc/bmc_s.py", line 146, in <module>
+    main()
+  File "/home/specter/Escritorio/GitHub/bmc/bmc_s.py", line 142, in main
+    time.sleep(args.poll)
+KeyboardInterrupt
+
+
+specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 bmc_o.py 
+[BMC-O] Modules loaded: 1
+[BMC-O] Listening on http://127.0.0.1:12221
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] Created task 8164d982-9a62-4270-9e17-555e238d8f30 (01a26964-892f-7be8-b532-3d64f20b6ad7@1)
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks HTTP/1.1" 201 -
+[BMC-O] 127.0.0.1 - "GET /api/v1/tasks HTTP/1.1" 200 -
+[BMC-O] Assigned task 8164d982-9a62-4270-9e17-555e238d8f30 to 3e134221-9df1-4ccc-b749-6b96998f8bfe
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 200 -
+[BMC-O] Finished task 8164d982-9a62-4270-9e17-555e238d8f30
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/8164d982-9a62-4270-9e17-555e238d8f30/finish HTTP/1.1" 200 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] Created task a21d8568-8533-4018-9ab3-e804be6d78ba (01a26964-892f-7be8-b532-3d64f20b6ad7@1)
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks HTTP/1.1" 201 -
+[BMC-O] 127.0.0.1 - "GET /api/v1/tasks HTTP/1.1" 200 -
+[BMC-O] Assigned task a21d8568-8533-4018-9ab3-e804be6d78ba to 3e134221-9df1-4ccc-b749-6b96998f8bfe
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 200 -
+[BMC-O] Finished task a21d8568-8533-4018-9ab3-e804be6d78ba
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/a21d8568-8533-4018-9ab3-e804be6d78ba/finish HTTP/1.1" 200 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] Created task 45b065a9-8710-4acd-a55b-1f335a5dfa55 (01a26964-892f-7be8-b532-3d64f20b6ad7@1)
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks HTTP/1.1" 201 -
+[BMC-O] 127.0.0.1 - "GET /api/v1/tasks HTTP/1.1" 200 -
+[BMC-O] Assigned task 45b065a9-8710-4acd-a55b-1f335a5dfa55 to 3e134221-9df1-4ccc-b749-6b96998f8bfe
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 200 -
+[BMC-O] Finished task 45b065a9-8710-4acd-a55b-1f335a5dfa55
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/45b065a9-8710-4acd-a55b-1f335a5dfa55/finish HTTP/1.1" 200 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+[BMC-O] 127.0.0.1 - "POST /api/v1/tasks/claim HTTP/1.1" 204 -
+^CTraceback (most recent call last):
+  File "/home/specter/Escritorio/GitHub/bmc/bmc_o.py", line 155, in <module>
+    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+  File "/usr/lib/python3.12/socketserver.py", line 235, in serve_forever
+    ready = selector.select(poll_interval)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/selectors.py", line 415, in select
+    fd_event_list = self._selector.poll(timeout)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+KeyboardInterrupt
+
+
+specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 create_task.py 
+Tarea creada:
+{
+  "task_identification": "8164d982-9a62-4270-9e17-555e238d8f30",
+  "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7",
+  "module_version": 1,
+  "status": "PENDING",
+  "parameters": {
+    "url": "http://127.0.0.1:8080/api/v1/status"
+  },
+  "results": null,
+  "created_at": "2026-12-12T09:15:06.349819+00:00",
+  "updated_at": "2026-12-12T09:15:06.349846+00:00",
+  "assigned_to": null
+}
+
+Tareas registradas (1):
+- 8164d982-9a62-4270-9e17-555e238d8f30 | PENDING | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/status
+specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 create_task.py 
+Tarea creada:
+{
+  "task_identification": "a21d8568-8533-4018-9ab3-e804be6d78ba",
+  "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7",
+  "module_version": 1,
+  "status": "PENDING",
+  "parameters": {
+    "url": "http://127.0.0.1:8080/api/v1/status"
+  },
+  "results": null,
+  "created_at": "2026-12-12T09:15:14.945716+00:00",
+  "updated_at": "2026-12-12T09:15:14.945747+00:00",
+  "assigned_to": null
+}
+
+Tareas registradas (2):
+- 8164d982-9a62-4270-9e17-555e238d8f30 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/status
+- a21d8568-8533-4018-9ab3-e804be6d78ba | PENDING | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/status
+specter@s-desktop:~/Escritorio/GitHub/bmc$ python3 create_task.py 
+Tarea creada:
+{
+  "task_identification": "45b065a9-8710-4acd-a55b-1f335a5dfa55",
+  "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7",
+  "module_version": 1,
+  "status": "PENDING",
+  "parameters": {
+    "url": "http://127.0.0.1:8080/api/v1/status"
+  },
+  "results": null,
+  "created_at": "2026-12-12T09:15:18.880690+00:00",
+  "updated_at": "2026-12-12T09:15:18.880719+00:00",
+  "assigned_to": null
+}
+
+Tareas registradas (3):
+- 8164d982-9a62-4270-9e17-555e238d8f30 | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/status
+- a21d8568-8533-4018-9ab3-e804be6d78ba | FINISHED | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/status
+- 45b065a9-8710-4acd-a55b-1f335a5dfa55 | PENDING | 01a26964-892f-7be8-b532-3d64f20b6ad7@1 | http://127.0.0.1:8080/api/v1/status
+
+specter@s-desktop:~/Escritorio/GitHub/bmc$ cd ~/Escritorio/t-shell-development/tests/11/atlas/
+specter@s-desktop:~/Escritorio/t-shell-development/tests/11/atlas$ ./atlas.py --operate
+INFO:     Started server process [183966]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     127.0.0.1:36854 - "GET /api/v1/status HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:58312 - "GET /api/v1/status HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:58316 - "GET /api/v1/status HTTP/1.1" 404 Not Found
+
+
+
