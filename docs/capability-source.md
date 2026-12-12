@@ -60,7 +60,18 @@ class ExampleModule(ModuleContract):
             "__type__": "ComplexData",
         },
         "results": {
-            # Otro esquema serializado PrimitiveData o ComplexData.
+            "DATA_TYPE": "bool",
+            "VALUE": None,
+            "NAME": "Success",
+            "DESCRIPTION": None,
+            "MAXIMUM_LENGTH": None,
+            "MINIMUM_LENGTH": None,
+            "MAXIMUM_SIZE": None,
+            "MINIMUM_SIZE": None,
+            "POSSIBLE_VALUES": None,
+            "REGULAR_EXPRESSION": None,
+            "DATA_CLASS": True,
+            "__type__": "PrimitiveData",
         },
     }
 ```
