@@ -14,6 +14,7 @@ import secrets
 import socket
 import threading
 import time
+from urllib.parse import urlparse
 from dataclasses import dataclass
 from typing import Any
 
@@ -105,7 +106,7 @@ class BMCODiscoveryServer:
 
     def __init__(
         self,
-        api_port: int = DEFAULT_API_PORT,
+        api_port: int | None = None,
         discovery_port: int = DISCOVERY_PORT,
         secret: str | bytes | None = None,
         instance_id: str | None = None,
@@ -114,7 +115,7 @@ class BMCODiscoveryServer:
         if not configured_secret:
             raise ValueError("BMC_DISCOVERY_SECRET must be configured")
         self._secret = _key(configured_secret)
-        self.api_port = int(api_port)
+        self.api_port = int(api_port or os.environ.get("BMC_O_API_PORT", DEFAULT_API_PORT))
         self.discovery_port = int(discovery_port)
         self.instance_id = instance_id or os.environ.get(
             "BMC_O_INSTANCE_ID", "bmc-o"
@@ -261,7 +262,7 @@ def discover_bmc_o(
                     api_url = response.get("api_url")
                     instance_id = response.get("instance_id")
                     api_version = response.get("api_version")
-                    parsed = __import__("urllib.parse", fromlist=["urlparse"]).urlparse(api_url)
+                    parsed = urlparse(api_url)
                     if (
                         parsed.scheme != "http"
                         or not parsed.hostname
