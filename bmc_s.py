@@ -8,6 +8,7 @@ import json
 import threading
 import time
 import uuid
+import threading
 from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
@@ -141,52 +142,53 @@ def worker(server_id, compatible, poll_interval, once, stop_event):
     print(f"[BMC-S:{server_id}] Worker stopped")
 
 
+def worker(server_id: str, compatible: dict, poll: float, once: bool):
+    log(server_id, f"Worker started; compatible modules: {len(compatible)}")
+    while True:
+        try:
+            worked = run_once(compatible, server_id)
+        except RuntimeError as exc:
+            log(server_id, str(exc))
+            worked = False
+        if once:
+            break
+        if not worked:
+            time.sleep(poll)
+    log(server_id, "Worker stopped")
+
+
 def main():
     parser = argparse.ArgumentParser(description="BMC-S local test server")
     parser.add_argument("--poll", type=float, default=2.0, help="poll interval in seconds")
     parser.add_argument("--once", action="store_true", help="each worker claims at most one task, then exits")
-    parser.add_argument(
-        "--threads", type=int, default=1,
-        help="number of concurrent BMC-S worker instances (default: 1)"
-    )
+    parser.add_argument("--threads", type=int, default=1, help="number of concurrent BMC-S workers")
     args = parser.parse_args()
     if args.poll < 0.2:
         parser.error("--poll must be at least 0.2 seconds")
     if args.threads < 1:
         parser.error("--threads must be at least 1")
-
     compatible = installed_compatible_modules()
-    print(f"[BMC-S] Worker instances: {args.threads}")
-    print(f"[BMC-S] Compatible installed modules: {len(compatible)}")
     if not compatible:
         raise SystemExit("No compatible module implementation found in modules.json")
 
-    stop_event = threading.Event()
+    print(f"[BMC-S] Launching {args.threads} worker(s); poll interval: {args.poll}s")
     workers = []
     for index in range(args.threads):
         server_id = str(uuid.uuid4())
         thread = threading.Thread(
             target=worker,
-            args=(server_id, compatible, args.poll, args.once, stop_event),
-            name=f"bmc-s-{index + 1}",
+            args=(server_id, compatible, args.poll, args.once),
+            name=f"BMC-S-{index + 1}",
             daemon=True
         )
         workers.append(thread)
         thread.start()
 
     try:
-        if args.once:
-            for thread in workers:
-                thread.join()
-        else:
-            while any(thread.is_alive() for thread in workers):
-                for thread in workers:
-                    thread.join(timeout=0.5)
-    except KeyboardInterrupt:
-        print("\n[BMC-S] Shutdown requested")
-        stop_event.set()
         for thread in workers:
             thread.join()
+    except KeyboardInterrupt:
+        print("\\n[BMC-S] Shutdown requested", flush=True)
 
 
 if __name__ == "__main__":
