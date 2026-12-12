@@ -2,17 +2,39 @@
 
 ## Responsabilidad
 
-CapabilitySource mantiene el catálogo autoritativo de capacidades de BMC. El catálogo se construye mediante descubrimiento estático de código Python dentro del directorio indicado. No se utilizan manifiestos JSON ni archivos laterales de metadatos.
+CapabilitySource mantiene el catálogo autoritativo de capacidades de BMC. El catálogo se construye mediante importación dinámica de módulos Python ubicados en el directorio configurado. No se utilizan manifiestos JSON ni archivos laterales de metadatos.
 
-El componente publica metadatos y contratos de módulos. No orquesta tareas ni ejecuta operaciones.
+CapabilitySource descubre y valida contratos. No orquesta tareas ni ejecuta directamente las operaciones de los módulos.
 
-## Contrato de descubrimiento
+## Contrato del módulo
 
-Una clase se considera candidata cuando hereda de `ModuleContract` y declara un atributo de clase `CAPABILITY` compuesto exclusivamente por literales Python.
-
-Ejemplo:
+BMC define una clase base canónica en `src/module_contract.py`:
 
 ```python
+from src.module_contract import ModuleContract
+```
+
+Una clase candidata debe cumplir simultáneamente estas condiciones:
+
+- Ser una subclase de esa clase base canónica (identidad de clase, no coincidencia de nombre).
+- Declarar `CAPABILITY` directamente en su propio cuerpo de clase.
+- Estar definida en el archivo Python que CapabilitySource está inspeccionando.
+
+Las clases importadas desde otros archivos no se vuelven a registrar desde el archivo consumidor. Un mismo archivo puede declarar varias clases candidatas, cada una con su propia identificación y versión.
+
+La declaración contiene:
+
+- `module_identification`: identificador estático e invariable.
+- `module_version`: entero positivo e incremental.
+- `module_name` y `module_description`.
+- `parameters`: esquema serializado DataValue.
+- `results`: esquema serializado DataValue.
+
+Ejemplo conceptual:
+
+```python
+from src.module_contract import ModuleContract
+
 class ExampleModule(ModuleContract):
     CAPABILITY = {
         "module_identification": "module.example",
@@ -20,49 +42,60 @@ class ExampleModule(ModuleContract):
         "module_name": "Example",
         "module_description": "Example capability",
         "parameters": {
-            "type": "object",
-            "properties": {
-                "value": {"type": "string"}
-            }
+            # Representación completa de PrimitiveData o ComplexData.
         },
         "results": {
-            "type": "object",
-            "properties": {
-                "ok": {"type": "boolean"}
-            }
+            # Representación completa de PrimitiveData o ComplexData.
         },
     }
 ```
 
-Las claves obligatorias son:
+## Integración con DataValue
 
-- `module_identification`: identificador estático e invariable.
-- `module_version`: entero positivo e incremental.
-- `module_name` y `module_description`.
-- `parameters`: diccionario que describe los parámetros.
-- `results`: diccionario que describe los resultados.
+CapabilitySource requiere `datavalue>=0.1.21,<0.2`.
 
-Las secciones `parameters` y `results` son datos declarativos escritos directamente en el código del módulo. Su integración con DataValue queda pendiente.
+Los campos `parameters` y `results` contienen las representaciones serializadas de `PrimitiveData` o `ComplexData`. CapabilitySource reconstruye los esquemas mediante `PrimitiveData.from_dict()` y `ComplexData.from_dict()`.
 
-## Proceso de descubrimiento
+Se exige `data_class=True`: los contratos son plantillas reutilizables, no valores instanciados.
 
-1. CapabilitySource recorre los archivos `.py` del directorio configurado.
-2. Analiza el código fuente mediante el módulo estándar `ast`.
-3. Identifica clases que heredan de `ModuleContract`.
-4. Extrae el atributo literal `CAPABILITY` mediante `ast.literal_eval`.
-5. Valida los metadatos y construye el catálogo en memoria.
+Cada `CapabilityModule` expone:
 
-**No importa módulos, no instancia clases y no ejecuta código encontrado en los archivos.** Las declaraciones que utilicen llamadas a funciones, expresiones ejecutables u otros valores no literales son rechazadas.
+- `parameters_schema`: esquema DataValue reconstruido.
+- `results_schema`: esquema DataValue reconstruido.
+- `validate_parameters(value)`: validación de parámetros.
+- `validate_results(value)`: validación de resultados.
 
-Las clases que heredan de `ModuleContract` pero no declaran `CAPABILITY` se ignoran. Las clases ajenas a `ModuleContract` también se ignoran.
+Las propiedades de esquema reconstruyen una instancia nueva en cada acceso. Los metadatos conservados por el catálogo son inmutables. En esquemas raíz `ComplexData` de tipo diccionario se exige coincidencia exacta de claves; posteriormente DataValue valida tipos, restricciones y estructuras anidadas.
+
+Las respuestas externas deben publicar la representación serializada de los esquemas, no instancias Python.
+
+## Descubrimiento dinámico
+
+1. CapabilitySource recorre recursivamente los archivos `.py` del directorio configurado, excluyendo `__pycache__` y los archivos `__init__.py` como candidatos directos.
+2. Los directorios se cargan como paquetes bajo un espacio de nombres privado asociado a la ruta del repositorio.
+3. Si el directorio raíz o un subdirectorio contiene `__init__.py`, su inicializador se ejecuta como parte de la importación del paquete.
+4. Cada archivo candidato se carga mediante `importlib`.
+5. Los imports relativos dentro de los paquetes del repositorio se resuelven dentro de ese espacio de nombres.
+6. CapabilitySource inspecciona únicamente las clases definidas por el archivo cargado, no las clases que este importa.
+7. Identifica las subclases de la clase base canónica `ModuleContract` que declaran `CAPABILITY`.
+8. Valida los metadatos y reconstruye los esquemas DataValue.
+9. Incorpora al catálogo la versión numéricamente más alta de cada identificación.
+
+Los módulos importados correctamente se conservan en `sys.modules` y se reutilizan en llamadas posteriores a `load()`; no se vuelven a ejecutar sus efectos de importación en cada carga. Los cambios en el código de los módulos requieren reiniciar el proceso para que se importen las nuevas versiones. Si una carga falla, CapabilitySource retira de `sys.modules` los paquetes y módulos que esa carga alcanzó a incorporar.
+
+Los módulos que no declaren clases candidatas se ignoran. Los errores de importación o de validación se reportan como `CapabilitySourceError`.
+
+### Confianza y ejecución de código
+
+La importación dinámica ejecuta código. Por tanto, el directorio configurado debe contener exclusivamente módulos de confianza, instalados y controlados por el despliegue de BMC. No debe tratarse como un mecanismo para importar código arbitrario proporcionado por clientes o agentes.
+
+La importación dinámica no constituye un sandbox ni aísla efectos secundarios. Los inicializadores de paquetes también pueden ejecutarse. Si se requiere ejecutar código no confiable, debe hacerse fuera del proceso de CapabilitySource, mediante un mecanismo de aislamiento diseñado para ello.
 
 ## Identidad y versiones
 
 Para cada identificación, el catálogo expone únicamente la versión numérica más alta encontrada. No hay rangos ni retrocompatibilidad: la compatibilidad requiere igualdad exacta de identificación y versión.
 
 La repetición de una misma combinación de identificación y versión es un error, incluso cuando existe otra versión superior.
-
-El catálogo es autoritativo. Los consumidores no pueden modificar sus contratos publicados; los metadatos se exponen como estructuras inmutables y las exportaciones se entregan como copias.
 
 ## Uso
 
@@ -73,12 +106,12 @@ source = CapabilitySource("src/modules")
 modules = source.load()
 
 module = source.get("module.example")
-compatible = source.is_compatible("module.example", 1)
+parameters_valid = module.validate_parameters({"name": "node-a"})
+results_valid = module.validate_results({"ok": True})
 ```
 
 ## Límites
 
-- El descubrimiento es estático y metadata-only; no importa ni ejecuta módulos.
-- No implementa cola, asignación, reclamación ni ejecución de tareas.
-- No implementa comunicación entre BMC-O y BMC-S.
-- No integra todavía DataValue.
+- El descubrimiento importa módulos Python y ejecuta su código de nivel superior.
+- CapabilitySource mantiene el catálogo y valida contratos; no ejecuta operaciones de módulos.
+- No implementa cola, asignación, reclamación ni comunicación entre BMC-O y BMC-S.
