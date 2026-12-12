@@ -8,7 +8,7 @@ BMC es un proyecto de software modular con una arquitectura centralizada.
 
 - **BMC-O (Orchestrator):** componente de orquestación.
 - **BMC-S (Server):** componente servidor.
-- **CapabilitySource:** catálogo autoritativo que descubre metadatos y contratos mediante importación dinámica de módulos Python. Consulta [docs/capability-source.md](docs/capability-source.md).
+- **CapabilitySource:** catálogo autoritativo que descubre metadatos y contratos mediante importación dinámica de módulos Python, utilizando la clase base canónica `ModuleContract`. Consulta [docs/capability-source.md](docs/capability-source.md).
 - **KnowledgeSource:** adaptador PostgreSQL para persistencia explícita de perfiles de entidades y auditoría. Consulta [docs/knowledge-source.md](docs/knowledge-source.md).
 
 ## Objetivo de compatibilidad
