@@ -56,12 +56,26 @@ def main():
 
     print(f"\nTareas registradas ({len(tasks)}):")
     for task in tasks:
+        print(f"\n- ID: {task['task_identification']}")
+        print(f"  Estado: {task['status']}")
         print(
-            f"- {task['task_identification']} | "
-            f"{task['status']} | "
-            f"{task['module_identification']}@{task['module_version']} | "
-            f"{task['parameters'].get('url')}"
+            f"  Módulo: "
+            f"{task['module_identification']}@{task['module_version']}"
         )
+        print(f"  Destino: {task['parameters'].get('url')}")
+
+        results = task.get("results")
+        if results is None:
+            print("  Resultados: todavía no disponibles")
+        else:
+            print("  Resultados:")
+            print(
+                json.dumps(
+                    results,
+                    indent=4,
+                    ensure_ascii=False
+                )
+            )
     return 0
 
 
