@@ -17,7 +17,7 @@ BMC-S tiene como plataformas actualmente operativas Termux y GNU/Linux. Windows 
 
 Cuando un dato no puede obtenerse de forma fiable, se representa explícitamente con la cadena `UNKNOWN`. No se deducen modelos de hardware, distribución ni interfaces. La GPU se mantiene en `UNKNOWN` porque no hay un proveedor multiplataforma implementado.
 
-## Recolección
+## Recolección local
 
 `src/profile_collector.py` ofrece `collect_profile(role)`:
 
@@ -28,6 +28,14 @@ BMC-O rechaza la recolección si el entorno no es Ubuntu. BMC-S reconoce Windows
 
 La función realiza una recopilación local y no transmite datos ni contacta con BMC-O.
 
-## Validación
+## Validación del modelo
 
-La matriz declarada no equivale a validación empírica. Las plataformas Windows y macOS requieren pruebas de ejecución en sus respectivos sistemas antes de declararse verificadas.
+Los métodos `from_dict` y `from_json` validan la estructura de los perfiles y entidades. Se rechazan tipos incorrectos, valores RAM negativos, interfaces mal formadas, roles no reconocidos y secciones requeridas ausentes. Los valores explícitamente desconocidos (`UNKNOWN`) se conservan.
+
+Ejecutar las pruebas unitarias desde la raíz del repositorio:
+
+    python -m unittest discover -s tests -v
+
+## Límites
+
+La matriz declarada no equivale a validación empírica. Las plataformas Windows y macOS requieren pruebas de ejecución en sus respectivos sistemas antes de declararse verificadas. Las pruebas unitarias del modelo no sustituyen las pruebas del recolector en cada sistema operativo.
