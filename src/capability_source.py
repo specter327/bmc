@@ -1,7 +1,8 @@
-"""Static, code-based discovery of BMC capability declarations.
+"""Static, code-based discovery and validation of BMC capabilities.
 
-Python source is parsed with ast; discovered modules are never imported or
-executed by CapabilitySource.
+Capability declarations are Python literals parsed with ast. DataValue schemas
+are reconstructed only from their safe serialized representation; discovered
+module source is never imported or executed.
 """
 from __future__ import annotations
 
@@ -10,6 +11,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Mapping
+
+from datavalue import ComplexData, PrimitiveData
+from datavalue.exceptions import DataValueException
 
 
 class CapabilitySourceError(ValueError):
@@ -30,6 +34,45 @@ def _thaw(value: Any) -> Any:
     if isinstance(value, tuple):
         return [_thaw(item) for item in value]
     return value
+
+
+def _restore_schema(declaration: Mapping[str, Any], label: str):
+    """Restore a DataValue schema through its restricted type deserializers."""
+    schema_type = declaration.get("__type__")
+    try:
+        if schema_type == "PrimitiveData":
+            schema = PrimitiveData.from_dict(_thaw(declaration))
+        elif schema_type == "ComplexData":
+            schema = ComplexData.from_dict(_thaw(declaration))
+        else:
+            raise CapabilitySourceError(
+                f"{label} must be a serialized PrimitiveData or ComplexData schema"
+            )
+    except CapabilitySourceError:
+        raise
+    except (TypeError, ValueError, DataValueException) as exc:
+        raise CapabilitySourceError(f"Invalid DataValue schema for {label}: {exc}") from exc
+
+    if schema.data_class is not True:
+        raise CapabilitySourceError(
+            f"DataValue schema for {label} must declare data_class=True"
+        )
+    return schema
+
+
+def _validate_schema(schema, value: Any) -> bool:
+    """Validate a value and require exact keys for root dictionary contracts."""
+    if (
+        isinstance(schema, ComplexData)
+        and schema.data_type is dict
+        and isinstance(schema.possible_values, dict)
+    ):
+        if not isinstance(value, dict) or set(value) != set(schema.possible_values):
+            return False
+    try:
+        return bool(schema.validate(value))
+    except (DataValueException, TypeError, ValueError):
+        return False
 
 
 @dataclass(frozen=True)
@@ -90,8 +133,11 @@ class CapabilityModule:
             )
         if not isinstance(parameters, dict) or not isinstance(results, dict):
             raise CapabilitySourceError(
-                f"parameters and results in {source_path} must be dictionaries"
+                f"parameters and results in {source_path} must be serialized DataValue schemas"
             )
+
+        _restore_schema(parameters, f"{source_path}:parameters")
+        _restore_schema(results, f"{source_path}:results")
 
         return cls(
             module_identification=identification,
@@ -102,6 +148,20 @@ class CapabilityModule:
             results=_freeze(results),
             source_path=source_path,
         )
+
+    @property
+    def parameters_schema(self):
+        return _restore_schema(self.parameters, "parameters")
+
+    @property
+    def results_schema(self):
+        return _restore_schema(self.results, "results")
+
+    def validate_parameters(self, value: Any) -> bool:
+        return _validate_schema(self.parameters_schema, value)
+
+    def validate_results(self, value: Any) -> bool:
+        return _validate_schema(self.results_schema, value)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -116,11 +176,12 @@ class CapabilityModule:
 
 
 class CapabilitySource:
-    """Build the authoritative catalog from Python class declarations.
+    """Build the authoritative catalog from literal Python class declarations.
 
     A discoverable class inherits from ModuleContract and declares a literal
-    class attribute named CAPABILITY. The attribute is parsed using ast.literal_eval;
-    no module import, class construction, or operation execution takes place.
+    class attribute named CAPABILITY. The attribute is parsed using
+    ast.literal_eval; no module import, class construction, or operation
+    execution takes place.
     """
 
     def __init__(self, repository_path: str | Path):
