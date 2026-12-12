@@ -1,12 +1,14 @@
-"""Static, code-based discovery and validation of BMC capabilities.
+"""Dynamic discovery and DataValue validation of BMC capabilities.
 
-Capability declarations are Python literals parsed with ast. DataValue schemas
-are reconstructed only from their safe serialized representation; discovered
-module source is never imported or executed.
+Capability modules are imported through Python's import machinery. Importing a
+module executes its top-level code; only trusted, installed module sources
+should be included in the configured capability directory.
 """
 from __future__ import annotations
 
-import ast
+import hashlib
+import importlib.util
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -37,7 +39,7 @@ def _thaw(value: Any) -> Any:
 
 
 def _restore_schema(declaration: Mapping[str, Any], label: str):
-    """Restore a DataValue schema through its restricted type deserializers."""
+    """Restore a DataValue schema through its supported deserializers."""
     schema_type = declaration.get("__type__")
     try:
         if schema_type == "PrimitiveData":
@@ -61,7 +63,6 @@ def _restore_schema(declaration: Mapping[str, Any], label: str):
 
 
 def _validate_schema(schema, value: Any) -> bool:
-    """Validate a value and require exact keys for root dictionary contracts."""
     if (
         isinstance(schema, ComplexData)
         and schema.data_type is dict
@@ -176,67 +177,47 @@ class CapabilityModule:
 
 
 class CapabilitySource:
-    """Build the authoritative catalog from literal Python class declarations.
+    """Build the authoritative catalog by importing installed Python modules.
 
-    A discoverable class inherits from ModuleContract and declares a literal
-    class attribute named CAPABILITY. The attribute is parsed using
-    ast.literal_eval; no module import, class construction, or operation
-    execution takes place.
+    Each discovered file is imported once per load. A module is eligible when
+    it defines a class whose inheritance chain includes ModuleContract and
+    that class declares CAPABILITY. Import side effects are expected Python
+    semantics, so the configured directory must contain trusted code only.
     """
 
     def __init__(self, repository_path: str | Path):
         self.repository_path = Path(repository_path)
         self._modules: dict[str, CapabilityModule] = {}
+        self._loaded_module_names: set[str] = set()
 
     @property
     def modules(self) -> tuple[CapabilityModule, ...]:
         return tuple(
-            sorted(
-                self._modules.values(),
-                key=lambda item: item.module_identification,
-            )
+            sorted(self._modules.values(), key=lambda item: item.module_identification)
         )
 
     @staticmethod
-    def _is_module_contract(class_node: ast.ClassDef) -> bool:
-        return any(
-            isinstance(base, ast.Name) and base.id == "ModuleContract"
-            or isinstance(base, ast.Attribute) and base.attr == "ModuleContract"
-            for base in class_node.bases
-        )
+    def _is_module_contract(module_class: type) -> bool:
+        return any(base.__name__ == "ModuleContract" for base in module_class.__mro__[1:])
 
     @staticmethod
-    def _capability_declaration(class_node: ast.ClassDef, path: Path) -> Any | None:
-        missing = object()
-        for statement in class_node.body:
-            value = missing
-            if isinstance(statement, ast.Assign):
-                if any(
-                    isinstance(target, ast.Name) and target.id == "CAPABILITY"
-                    for target in statement.targets
-                ):
-                    value = statement.value
-            elif isinstance(statement, ast.AnnAssign):
-                if (
-                    isinstance(statement.target, ast.Name)
-                    and statement.target.id == "CAPABILITY"
-                ):
-                    value = statement.value
+    def _import_module(source_path: Path):
+        digest = hashlib.sha256(str(source_path.resolve()).encode("utf-8")).hexdigest()[:16]
+        module_name = f"_bmc_capability_{digest}"
+        spec = importlib.util.spec_from_file_location(module_name, source_path)
+        if spec is None or spec.loader is None:
+            raise CapabilitySourceError(f"Cannot create import specification for {source_path}")
 
-            if value is not missing:
-                if value is None:
-                    raise CapabilitySourceError(
-                        f"CAPABILITY for class {class_node.name} in {path} "
-                        "must be a literal dictionary"
-                    )
-                try:
-                    return ast.literal_eval(value)
-                except (ValueError, TypeError, SyntaxError) as exc:
-                    raise CapabilitySourceError(
-                        f"CAPABILITY for class {class_node.name} in {path} "
-                        "must contain only Python literals"
-                    ) from exc
-        return None
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[module_name] = module
+        try:
+            spec.loader.exec_module(module)
+        except Exception as exc:
+            sys.modules.pop(module_name, None)
+            raise CapabilitySourceError(
+                f"Failed to import capability module {source_path}: {exc}"
+            ) from exc
+        return module, module_name
 
     def load(self) -> tuple[CapabilityModule, ...]:
         if not self.repository_path.exists():
@@ -244,34 +225,28 @@ class CapabilitySource:
                 f"Capability repository does not exist: {self.repository_path}"
             )
         if not self.repository_path.is_dir():
-            raise CapabilitySourceError(
-                "Capability repository path must be a directory"
-            )
+            raise CapabilitySourceError("Capability repository path must be a directory")
 
         candidates: dict[str, CapabilityModule] = {}
         seen_versions: set[tuple[str, int]] = set()
+        loaded_names: set[str] = set()
 
         for source_path in sorted(self.repository_path.rglob("*.py")):
-            if "__pycache__" in source_path.parts:
+            if "__pycache__" in source_path.parts or source_path.name == "__init__.py":
                 continue
-            try:
-                source = source_path.read_text(encoding="utf-8")
-                syntax_tree = ast.parse(source, filename=str(source_path))
-            except (OSError, UnicodeError, SyntaxError) as exc:
-                raise CapabilitySourceError(
-                    f"Cannot inspect Python source {source_path}: {exc}"
-                ) from exc
 
-            for node in ast.walk(syntax_tree):
-                if not isinstance(node, ast.ClassDef):
+            imported_module, module_name = self._import_module(source_path)
+            loaded_names.add(module_name)
+
+            for module_class in vars(imported_module).values():
+                if not isinstance(module_class, type):
                     continue
-                if not self._is_module_contract(node):
+                if not self._is_module_contract(module_class):
+                    continue
+                if "CAPABILITY" not in vars(module_class):
                     continue
 
-                declaration = self._capability_declaration(node, source_path)
-                if declaration is None:
-                    continue
-
+                declaration = vars(module_class)["CAPABILITY"]
                 module = CapabilityModule.from_declaration(
                     declaration, str(source_path)
                 )
@@ -282,27 +257,22 @@ class CapabilitySource:
                 if identity_version in seen_versions:
                     raise CapabilitySourceError(
                         "Duplicate module identity and version: "
-                        f"{module.module_identification} "
-                        f"v{module.module_version}"
+                        f"{module.module_identification} v{module.module_version}"
                     )
                 seen_versions.add(identity_version)
 
                 current = candidates.get(module.module_identification)
-                if (
-                    current is None
-                    or module.module_version > current.module_version
-                ):
+                if current is None or module.module_version > current.module_version:
                     candidates[module.module_identification] = module
 
         self._modules = candidates
+        self._loaded_module_names = loaded_names
         return self.modules
 
     def get(self, module_identification: str) -> CapabilityModule | None:
         return self._modules.get(module_identification)
 
-    def is_compatible(
-        self, module_identification: str, module_version: int
-    ) -> bool:
+    def is_compatible(self, module_identification: str, module_version: int) -> bool:
         authoritative = self.get(module_identification)
         return (
             authoritative is not None
