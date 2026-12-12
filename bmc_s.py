@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import socket
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 import uuid
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
 
 from src.capability_source import CapabilitySource
 from src.modules.get import GetModule
@@ -18,34 +18,114 @@ DEFAULT_PORT = 12221
 MODULE_IDENTIFICATION = "01a26964-892f-7be8-b532-3d64f20b6ad7"
 MODULE_VERSION = 1
 MAX_RESPONSE = 96 * 1024
+MAX_HEADER = 16 * 1024
 
 
 def request_json(base_url, path, payload=None, timeout=10):
+    """Send one bounded HTTP request over a direct TCP socket (no proxy handling)."""
     method = "POST" if payload is not None else "GET"
-    data = json.dumps(payload).encode("utf-8") if payload is not None else None
-    request = Request(base_url.rstrip("/") + path, data=data, method=method,
-                      headers={"Accept": "application/json", "Content-Type": "application/json"})
+    parsed = urlsplit(base_url)
+    if parsed.scheme != "http" or not parsed.hostname:
+        raise RuntimeError("BMC-O endpoint must be an http:// host")
+    if parsed.username is not None or parsed.password is not None:
+        raise RuntimeError("Credentials in the BMC-O URL are not supported")
+    host = parsed.hostname
+    port = parsed.port or 80
+    if parsed.path not in ("", "/") or parsed.query or parsed.fragment:
+        raise RuntimeError("BMC-O base URL must contain only scheme, host and port")
+
+    body = json.dumps(payload, separators=(",", ":")).encode("utf-8") if payload is not None else b""
+    host_header = f"[{host}]" if ":" in host else host
+    if port != 80:
+        host_header += f":{port}"
+    request = (
+        f"{method} {path} HTTP/1.1\r\n"
+        f"Host: {host_header}\r\n"
+        "Accept: application/json\r\n"
+        "Accept-Encoding: identity\r\n"
+        "Connection: close\r\n"
+    ).encode("ascii")
+    if payload is not None:
+        request += (
+            b"Content-Type: application/json\r\n"
+            + f"Content-Length: {len(body)}\r\n".encode("ascii")
+        )
+    request += b"\r\n" + body
+
     try:
-        with urlopen(request, timeout=timeout) as response:
-            raw = response.read(MAX_RESPONSE + 1)
-            if len(raw) > MAX_RESPONSE:
-                raise RuntimeError(f"{method} {path}: response exceeds configured limit")
-            if not raw:
-                return response.status, None
+        with socket.create_connection((host, port), timeout=timeout) as sock:
+            sock.settimeout(timeout)
+            sock.sendall(request)
+
+            received = bytearray()
+            header_end = -1
+            while header_end < 0:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    raise RuntimeError(f"{method} {path}: connection closed before HTTP headers")
+                received.extend(chunk)
+                if len(received) > MAX_HEADER + MAX_RESPONSE:
+                    raise RuntimeError(f"{method} {path}: response exceeds configured limit")
+                header_end = received.find(b"\r\n\r\n")
+                if header_end < 0 and len(received) > MAX_HEADER:
+                    raise RuntimeError(f"{method} {path}: HTTP headers exceed configured limit")
+
+            header_bytes = bytes(received[:header_end])
+            body_bytes = bytes(received[header_end + 4:])
             try:
-                return response.status, json.loads(raw)
-            except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-                raise RuntimeError(f"{method} {path}: BMC-O returned invalid JSON") from exc
-    except HTTPError as exc:
-        raw = exc.read(MAX_RESPONSE + 1)
+                header_lines = header_bytes.decode("iso-8859-1").split("\r\n")
+                status_parts = header_lines[0].split(" ", 2)
+                if len(status_parts) < 2 or not status_parts[0].startswith("HTTP/"):
+                    raise ValueError("invalid status line")
+                status = int(status_parts[1])
+                headers = {}
+                for line in header_lines[1:]:
+                    if ":" not in line:
+                        raise ValueError("invalid header")
+                    key, value = line.split(":", 1)
+                    headers[key.strip().lower()] = value.strip()
+            except (UnicodeDecodeError, ValueError) as exc:
+                raise RuntimeError(f"{method} {path}: malformed HTTP response headers") from exc
+
+            if "transfer-encoding" in headers:
+                if headers["transfer-encoding"].lower() != "chunked":
+                    raise RuntimeError(f"{method} {path}: unsupported Transfer-Encoding")
+                # BMC-O currently sends Content-Length; reject unexpected framing rather
+                # than risk interpreting an incomplete or ambiguous response.
+                raise RuntimeError(f"{method} {path}: unexpected chunked response")
+            content_length = headers.get("content-length")
+            if content_length is not None:
+                try:
+                    expected = int(content_length)
+                except ValueError as exc:
+                    raise RuntimeError(f"{method} {path}: invalid Content-Length") from exc
+                if expected < 0 or expected > MAX_RESPONSE:
+                    raise RuntimeError(f"{method} {path}: response exceeds configured limit")
+                while len(body_bytes) < expected:
+                    chunk = sock.recv(min(4096, expected - len(body_bytes)))
+                    if not chunk:
+                        raise RuntimeError(f"{method} {path}: incomplete HTTP response body")
+                    body_bytes += chunk
+                body_bytes = body_bytes[:expected]
+            else:
+                while True:
+                    chunk = sock.recv(4096)
+                    if not chunk:
+                        break
+                    body_bytes += chunk
+                    if len(body_bytes) > MAX_RESPONSE:
+                        raise RuntimeError(f"{method} {path}: response exceeds configured limit")
+
+        if status == 204 or not body_bytes:
+            return status, None
         try:
-            body = json.loads(raw) if raw else None
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            body = None
-        return exc.code, body
-    except (URLError, TimeoutError, OSError) as exc:
-        reason = getattr(exc, "reason", exc)
-        raise RuntimeError(f"{method} {path} timed out or failed: {reason}") from exc
+            return status, json.loads(body_bytes.decode("utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise RuntimeError(f"{method} {path}: BMC-O returned invalid JSON") from exc
+    except (socket.timeout, TimeoutError) as exc:
+        raise RuntimeError(f"{method} {path} timed out: {exc}") from exc
+    except OSError as exc:
+        raise RuntimeError(f"{method} {path} communication failed: {exc}") from exc
 
 
 def main():
