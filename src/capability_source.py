@@ -7,11 +7,12 @@ should be included in the configured capability directory.
 from __future__ import annotations
 
 import hashlib
+import importlib.machinery
 import importlib.util
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from types import ModuleType, ModuleSpec, MappingProxyType
+from types import ModuleType, MappingProxyType
 from typing import Any, Mapping
 
 from datavalue import ComplexData, PrimitiveData
@@ -214,6 +215,20 @@ class CapabilitySource:
         package_name = self._package_name
         current_path = self.repository_path
 
+        if package_name not in sys.modules:
+            root_package = ModuleType(package_name)
+            root_package.__package__ = package_name
+            root_package.__path__ = [str(self.repository_path)]
+            root_package.__file__ = None
+            root_package.__spec__ = importlib.machinery.ModuleSpec(
+                package_name, loader=None, is_package=True
+            )
+            root_package.__spec__.submodule_search_locations = [
+                str(self.repository_path)
+            ]
+            sys.modules[package_name] = root_package
+            newly_loaded.append(package_name)
+
         for part in package_parts:
             package_name = f"{package_name}.{part}"
             current_path = current_path / part
@@ -247,7 +262,7 @@ class CapabilitySource:
                 package.__package__ = package_name
                 package.__path__ = [str(current_path)]
                 package.__file__ = None
-                package.__spec__ = ModuleSpec(
+                package.__spec__ = importlib.machinery.ModuleSpec(
                     package_name, loader=None, is_package=True
                 )
                 package.__spec__.submodule_search_locations = [str(current_path)]
