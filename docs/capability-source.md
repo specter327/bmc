@@ -2,27 +2,27 @@
 
 ## Responsabilidad
 
-CapabilitySource mantiene el catálogo autoritativo de capacidades de BMC. El catálogo se construye mediante descubrimiento estático de código Python dentro del directorio indicado. No se utilizan manifiestos JSON ni archivos laterales de metadatos.
+CapabilitySource mantiene el catálogo autoritativo de capacidades de BMC. El catálogo se construye mediante importación dinámica de módulos Python ubicados en el directorio configurado. No se utilizan manifiestos JSON ni archivos laterales de metadatos.
 
-El componente publica metadatos y contratos de módulos. No orquesta tareas ni ejecuta operaciones.
+CapabilitySource descubre y valida contratos. No orquesta tareas ni ejecuta directamente las operaciones de los módulos.
 
-## Contrato de descubrimiento
+## Contrato del módulo
 
-Una clase se considera candidata cuando hereda de `ModuleContract` y declara un atributo de clase `CAPABILITY` compuesto exclusivamente por literales Python.
+Una clase se considera candidata cuando su jerarquía de herencia contiene `ModuleContract` y declara un atributo de clase `CAPABILITY`.
 
-La declaración `CAPABILITY` contiene:
+La declaración contiene:
 
 - `module_identification`: identificador estático e invariable.
 - `module_version`: entero positivo e incremental.
 - `module_name` y `module_description`.
-- `parameters`: esquema serializado de DataValue.
-- `results`: esquema serializado de DataValue.
+- `parameters`: esquema serializado DataValue.
+- `results`: esquema serializado DataValue.
 
-Los esquemas son diccionarios literales con la representación nativa de `PrimitiveData.to_dict()` o `ComplexData.to_dict()`. No se construyen instancias DataValue durante el análisis AST.
-
-Ejemplo conceptual de una declaración de módulo:
+Ejemplo conceptual:
 
 ```python
+from bmc.module_contract import ModuleContract
+
 class ExampleModule(ModuleContract):
     CAPABILITY = {
         "module_identification": "module.example",
@@ -30,101 +30,58 @@ class ExampleModule(ModuleContract):
         "module_name": "Example",
         "module_description": "Example capability",
         "parameters": {
-            "DATA_TYPE": "dict",
-            "NAME": "Parameters",
-            "DESCRIPTION": None,
-            "VALUE": None,
-            "MAXIMUM_LENGTH": None,
-            "MINIMUM_LENGTH": None,
-            "POSSIBLE_VALUES": {
-                "name": {
-                    "__type__": "PrimitiveData",
-                    "content": {
-                        "DATA_TYPE": "str",
-                        "VALUE": None,
-                        "NAME": "Name",
-                        "DESCRIPTION": None,
-                        "MAXIMUM_LENGTH": None,
-                        "MINIMUM_LENGTH": 1,
-                        "MAXIMUM_SIZE": None,
-                        "MINIMUM_SIZE": None,
-                        "POSSIBLE_VALUES": None,
-                        "REGULAR_EXPRESSION": None,
-                        "DATA_CLASS": True,
-                        "__type__": "PrimitiveData",
-                    },
-                },
-            },
-            "DATA_CLASS": True,
-            "VALIDATION_MODE": "any",
-            "__type__": "ComplexData",
+            # Representación completa de PrimitiveData o ComplexData.
         },
         "results": {
-            "DATA_TYPE": "bool",
-            "VALUE": None,
-            "NAME": "Success",
-            "DESCRIPTION": None,
-            "MAXIMUM_LENGTH": None,
-            "MINIMUM_LENGTH": None,
-            "MAXIMUM_SIZE": None,
-            "MINIMUM_SIZE": None,
-            "POSSIBLE_VALUES": None,
-            "REGULAR_EXPRESSION": None,
-            "DATA_CLASS": True,
-            "__type__": "PrimitiveData",
+            # Representación completa de PrimitiveData o ComplexData.
         },
     }
 ```
 
-El ejemplo muestra un esquema compuesto para parámetros y un esquema primitivo para resultados. Ambos son representaciones literales válidas para reconstrucción mediante DataValue.
+La ruta de importación de `ModuleContract` del ejemplo es ilustrativa; cada módulo debe utilizar la ubicación real de la clase base definida por BMC.
 
 ## Integración con DataValue
 
-CapabilitySource depende de `datavalue>=0.1.21,<0.2`.
+CapabilitySource requiere `datavalue>=0.1.21,<0.2`.
 
-Durante el descubrimiento:
+Los campos `parameters` y `results` contienen las representaciones serializadas de `PrimitiveData` o `ComplexData`. CapabilitySource reconstruye los esquemas mediante `PrimitiveData.from_dict()` y `ComplexData.from_dict()`.
 
-1. Python source se analiza mediante `ast`.
-2. Se extraen exclusivamente literales con `ast.literal_eval`.
-3. Los esquemas serializados se reconstruyen mediante `PrimitiveData.from_dict()` o `ComplexData.from_dict()`.
-4. Se exige `data_class=True`, porque el contrato debe ser una plantilla reutilizable y no un valor ya instanciado.
-5. Se rechazan tipos de esquema desconocidos o esquemas que DataValue no pueda reconstruir de forma segura.
-
-La reconstrucción usa el mapeo controlado de tipos que implementa DataValue; no se importan clases arbitrarias declaradas en el código inspeccionado.
+Se exige `data_class=True`: los contratos son plantillas reutilizables, no valores instanciados.
 
 Cada `CapabilityModule` expone:
 
-- `parameters_schema`: instancia DataValue reconstruida para parámetros.
-- `results_schema`: instancia DataValue reconstruida para resultados.
-- `validate_parameters(value)`: valida parámetros con DataValue.
-- `validate_results(value)`: valida resultados con DataValue.
+- `parameters_schema`: esquema DataValue reconstruido.
+- `results_schema`: esquema DataValue reconstruido.
+- `validate_parameters(value)`: validación de parámetros.
+- `validate_results(value)`: validación de resultados.
 
-Las propiedades de esquema reconstruyen una instancia nueva en cada acceso. Así, un consumidor no puede mutar accidentalmente el contrato conservado por el catálogo.
+Las propiedades de esquema reconstruyen una instancia nueva en cada acceso. Los metadatos conservados por el catálogo son inmutables. En esquemas raíz `ComplexData` de tipo diccionario se exige coincidencia exacta de claves; posteriormente DataValue valida tipos, restricciones y estructuras anidadas.
 
-Cuando el esquema raíz es un `ComplexData` de tipo `dict` con reglas de mapeo, CapabilitySource exige que las claves recibidas coincidan exactamente con las declaradas: no se admiten claves ausentes ni adicionales. Después, DataValue valida tipos, restricciones y estructuras anidadas.
+Las respuestas externas deben publicar la representación serializada de los esquemas, no instancias Python.
 
-Los esquemas se publican en su representación serializada mediante `to_dict()`; no se exponen instancias Python en las respuestas de API.
+## Descubrimiento dinámico
 
-## Proceso de descubrimiento
+1. CapabilitySource recorre los archivos Python del directorio configurado.
+2. Cada archivo candidato se carga mediante `importlib`.
+3. La importación ejecuta el código de nivel de módulo conforme al comportamiento normal de Python.
+4. CapabilitySource inspecciona las clases expuestas por el módulo importado.
+5. Identifica las clases derivadas de `ModuleContract` que declaran `CAPABILITY`.
+6. Valida los metadatos y reconstruye los esquemas DataValue.
+7. Incorpora al catálogo la versión numéricamente más alta de cada identificación.
 
-1. CapabilitySource recorre los archivos `.py` del directorio configurado.
-2. Analiza el código fuente mediante `ast`.
-3. Identifica clases que heredan de `ModuleContract`.
-4. Extrae el atributo literal `CAPABILITY`.
-5. Reconstruye y verifica los esquemas DataValue.
-6. Construye el catálogo en memoria.
+Los módulos que no declaren clases candidatas se ignoran. Los errores de importación o de validación se reportan como `CapabilitySourceError`.
 
-**No importa módulos, no instancia clases de módulo y no ejecuta código encontrado en los archivos.** Las declaraciones que utilicen llamadas a funciones, expresiones ejecutables u otros valores no literales son rechazadas.
+### Confianza y ejecución de código
 
-Las clases que heredan de `ModuleContract` pero no declaran `CAPABILITY` se ignoran. Las clases ajenas a `ModuleContract` también se ignoran.
+La importación dinámica ejecuta código. Por tanto, el directorio configurado debe contener exclusivamente módulos de confianza, instalados y controlados por el despliegue de BMC. No debe tratarse como un mecanismo para importar código arbitrario proporcionado por clientes o agentes.
+
+La importación dinámica no constituye un sandbox ni aísla efectos secundarios. Si se requiere ejecutar código no confiable, debe hacerse fuera del proceso de CapabilitySource, mediante un mecanismo de aislamiento diseñado para ello.
 
 ## Identidad y versiones
 
 Para cada identificación, el catálogo expone únicamente la versión numérica más alta encontrada. No hay rangos ni retrocompatibilidad: la compatibilidad requiere igualdad exacta de identificación y versión.
 
 La repetición de una misma combinación de identificación y versión es un error, incluso cuando existe otra versión superior.
-
-El catálogo es autoritativo. Los metadatos se conservan como estructuras inmutables y las exportaciones se entregan como copias.
 
 ## Uso
 
@@ -141,7 +98,6 @@ results_valid = module.validate_results({"ok": True})
 
 ## Límites
 
-- El descubrimiento es estático; no importa ni ejecuta módulos.
-- DataValue valida contratos declarativos, no implementaciones de ejecución.
-- No implementa cola, asignación, reclamación ni ejecución de tareas.
-- No implementa comunicación entre BMC-O y BMC-S.
+- El descubrimiento importa módulos Python y ejecuta su código de nivel superior.
+- CapabilitySource mantiene el catálogo y valida contratos; no ejecuta operaciones de módulos.
+- No implementa cola, asignación, reclamación ni comunicación entre BMC-O y BMC-S.
