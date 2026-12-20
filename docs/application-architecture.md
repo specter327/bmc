@@ -88,19 +88,21 @@ La CLI no replica las funciones administrativas de Web. Las operaciones de admin
 
 ### 4.1 Orientación operativa
 
-BMC-S está orientado a una experiencia de comandos en terminal. La interacción principal se realizará mediante CLI.
+BMC-S es una aplicación estacionaria e instalable, no un proceso efímero. Su experiencia de uso sigue el contrato de ciclo de vida de Atlas y la misma composición arquitectónica de cuatro áreas que BMC-O: Core, Interfaces, Services y Application.
 
-Podrá ofrecer una WebGUI de alcance local cuando el entorno y el despliegue lo requieran. Esta posibilidad se entiende como una interfaz local de presentación y administración, no como una exigencia de exposición pública.
+El ciclo de vida del software se controla mediante `--deploy`, `--operate` y `--retract`. La instancia operativa mantiene sus servicios y prepara/exhibe su API de aplicación. Las interfaces son consumidores externos y standalone; no forman parte del proceso principal ni deben iniciar una segunda instancia BMC-S.
+
+BMC-S requiere además una configuración de vinculación con el BMC-O al que atiende. Esta configuración es independiente del ciclo de vida del software: instalar BMC-S no determina por sí mismo qué orquestador atenderá.
 
 ### 4.2 Interfaces
 
 | Interfaz | Responsabilidad |
 |---|---|
-| CLI | Interacción principal mediante terminal y operaciones básicas. |
-| ExecutionParametersInterface | Interpreta los parámetros de ejecución del proceso y determina el modo solicitado. |
-| WebGUI local (opcional) | Presentación gráfica local, cuando se integre y habilite expresamente. |
+| CLI | Interacción mediante terminal y operaciones de administración disponibles a través de la API de BMC-S. |
+| Web | Interfaz gráfica externa que consume la API de BMC-S. |
+| ExecutionParametersInterface | Interpreta los parámetros del ejecutable y selecciona el modo o interfaz solicitado. |
 
-La WebGUI local opcional no cambia la orientación principal de BMC-S ni implica que el servicio deba exponerse a redes externas.
+Las interfaces se seleccionan y ejecutan de forma standalone. No acceden directamente a los servicios funcionales ni se inician como parte de `--operate`.
 
 ## 5. Parámetros de ejecución
 
@@ -234,6 +236,58 @@ Retract no es equivalente a detener el proceso. Si BMC-O está operando, primero
 
 La composición concreta de los participantes de almacenamiento, despliegue y persistencia, así como los detalles del mecanismo de servicio del sistema operativo, se definirán durante la implementación. El contrato externo de uso permanece el indicado por los tres comandos anteriores.
 
+### 6.6 Ciclo de vida operativo de BMC-S
+
+BMC-S utiliza el mismo contrato de ciclo de vida de Atlas y la misma experiencia externa de BMC-O, mediante su propio ejecutable:
+
+```sh
+./bmc-s.py --help
+./bmc-s.py --deploy
+./bmc-s.py --operate
+./bmc-s.py --retract
+```
+
+Las interfaces se consumen por separado:
+
+```sh
+./bmc-s.py --interface-cli
+./bmc-s.py --interface-web
+```
+
+#### Deploy — instalación del despliegue
+
+`./bmc-s.py --deploy`
+
+Prepara e instala BMC-S y los recursos que necesita para operar. Incluye los mecanismos de almacenamiento y persistencia de ejecución que correspondan a la instalación. La operación deja el software preparado para el siguiente modo y finaliza; no mantiene la instancia operativa ni inicia de forma persistente su API.
+
+#### Operate — operación de una instalación existente
+
+`./bmc-s.py --operate`
+
+Carga y valida la instalación desplegada, inicializa la instancia y sus servicios, y establece BMC-S como instancia operativa. Prepara e inicia su API de aplicación mediante el ASGIServer correspondiente, dejándola disponible para los consumidores autorizados.
+
+La operación requiere que exista una configuración válida que indique el BMC-O atendido. Si esa configuración no está disponible o no cumple el contrato, BMC-S debe informar un error explícito y no operar como si estuviera vinculado a un orquestador. `--operate` no instala ni repara silenciosamente el despliegue.
+
+#### Retract — retirada del despliegue
+
+`./bmc-s.py --retract`
+
+Detiene ordenadamente la instancia si está operando y retira la instalación de BMC-S, incluidos los mecanismos de persistencia de ejecución y los recursos de despliegue que sean propiedad de esa instalación. No debe eliminar configuraciones o recursos externos/compartidos que no pertenezcan a BMC-S.
+
+#### Separación de responsabilidades
+
+- Entrypoint y Launcher interpretan el modo y coordinan la composición, siguiendo el contrato de Atlas.
+- El ciclo de vida del software coordina almacenamiento, despliegue y persistencia.
+- El Core y su plataforma de servicios administran el ciclo de vida del proceso (`start`/`stop`).
+- Los servicios funcionales no tienen que implementar individualmente `deploy`, `operate` o `retract`.
+- `--deploy`, `--operate` y `--retract` son mutuamente excluyentes.
+- Un despliegue fallido revierte únicamente recursos creados por esa invocación y preserva los recursos preexistentes.
+- `--retract` es destructivo y no realiza rollback automático para reconstruir lo retirado.
+- `--help` muestra el contrato de ejecución y las interfaces realmente disponibles.
+- `--interface-<name>` es un modo standalone, no se combina con los modos de ciclo de vida y no inicia la aplicación ni sus servicios.
+
+La implementación concreta de los participantes de almacenamiento, despliegue y persistencia, así como el mecanismo del sistema operativo, queda sujeta a la implementación. El contrato externo se mantiene alineado con Atlas.
+
 ### 6.4 Instancia operativa e instancias no propietarias
 
 La arquitectura debe distinguir entre:
@@ -314,8 +368,8 @@ La estructura interna sigue la composición de Atlas y separa explícitamente cu
 
 - **Core (`src/core/`):** mecanismos composicionales y de runtime. Proporciona el entorno de ejecución, la plataforma de servicios y los mecanismos comunes de ciclo de vida de proceso.
 - **Interfaces (`src/interfaces/`):** implementaciones externas y autónomas de interacción. Se ejecutan bajo demanda y consumen la API de aplicación mediante `api_client.py`.
-- **Services (`src/services/`):** servicios funcionales y de infraestructura que pertenecen a la instancia BMC-O y son administrados por la plataforma de servicios del núcleo.
-- **Application (`src/app.py`):** composición específica de BMC-O. Integra Core y Services, configura la API de aplicación y el ASGIServer.
+- **Services (`src/services/`):** servicios funcionales y de infraestructura que pertenecen a la instancia concreta (BMC-O o BMC-S) y son administrados por la plataforma de servicios del núcleo.
+- **Application (`src/app.py`):** composición específica de BMC-O o BMC-S. Integra Core y Services, configura la API de aplicación y el ASGIServer correspondiente.
 
 Las interfaces son hermanas arquitectónicas de la aplicación, no dependencias que deban iniciarse dentro de ella. El ejecutable y el launcher permiten seleccionar una interfaz standalone, mientras que los modos de ciclo de vida componen la aplicación propiamente dicha.
 
@@ -323,11 +377,11 @@ Las interfaces son hermanas arquitectónicas de la aplicación, no dependencias 
 
 - **Entrypoint (`bmc-x.py`):** punto de entrada ejecutable. Mantiene una responsabilidad reducida y transfiere el control al launcher.
 - **Launcher (`launcher.py`):** coordina el modo de ejecución solicitado y el inicio de la composición de la aplicación.
-- **Application (`src/app.py`):** declara la composición concreta, integrando el núcleo y los servicios de BMC-O, y exponiendo la API de aplicación. Las interfaces externas no forman parte de esta composición.
+- **Application (`src/app.py`):** declara la composición concreta de BMC-O o BMC-S, integrando el núcleo y los servicios correspondientes, y exponiendo su API de aplicación. Las interfaces externas no forman parte de esta composición.
 
 ### 10.3 Interfaces
 
-El directorio `src/interfaces/` contiene implementaciones de interfaces autónomas, no servicios que se inicien dentro de la instancia operativa. Para BMC-O contempla:
+El directorio `src/interfaces/` contiene implementaciones de interfaces autónomas, no servicios que se inicien dentro de la instancia operativa. Para BMC-O y BMC-S contempla las interfaces que cada aplicación registre, como `cli.py` y `web.py`:
 
 - `cli.py`: interfaz de terminal seleccionada mediante `--interface-cli`.
 - `web.py`: interfaz gráfica seleccionada mediante `--interface-web`.
@@ -521,6 +575,34 @@ BMC-S no necesita conectarse a KnowledgeSource ni conocer su dirección, puerto 
 
 CapabilitySource es independiente de KnowledgeSource. BMC-O y BMC-S conocen la fuente de capacidades autoritativa de su propio ecosistema: BMC-O utiliza credenciales de administrador y BMC-S credenciales de usuario. La consulta o descarga de módulos desde CapabilitySource no implica acceso de BMC-S a KnowledgeSource.
 
+### 17.1 Configuración del BMC-O atendido por BMC-S
+
+En el MVP, cada instancia BMC-S atiende exclusivamente a **un BMC-O**. La configuración de este vínculo es necesaria para que BMC-S conozca el destino de su comunicación operativa. No se contempla en el MVP la administración simultánea de varios orquestadores ni la selección dinámica entre ellos.
+
+La configuración lógica requiere, como mínimo, los siguientes datos:
+
+- **Dirección:** dirección IPv4, IPv6 o nombre DNS del BMC-O.
+- **Puerto:** puerto de la API de BMC-O.
+- **Credencial:** dato de autenticación/autorización que corresponda al mecanismo de control de acceso que se defina.
+
+La credencial es un elemento previsto del contrato de configuración, pero su formato, emisión, validación, vigencia, distribución, almacenamiento y revocación todavía no están definidos. No se debe asumir que será una contraseña, API key, JWT o token Ed25519 hasta que se adopte esa decisión.
+
+#### Distribución mediante archivo de configuración
+
+La experiencia administrativa prevista es:
+
+1. El administrador de BMC-O prepara y exporta un archivo de configuración destinado a vincular servidores con ese orquestador.
+2. El administrador distribuye el archivo a los usuarios/administradores de BMC-S que deban incorporarse a ese ecosistema.
+3. El administrador de BMC-S importa el archivo en su instalación.
+4. BMC-S valida y almacena la configuración conforme al contrato de seguridad que se defina.
+5. Cuando se ejecuta `--operate`, BMC-S carga esa configuración y atiende únicamente al BMC-O indicado.
+
+El archivo es un mecanismo de provisión de configuración; no constituye por sí mismo una autenticación ni demuestra que quien lo importa esté autorizado. La validación de credenciales y la autorización efectiva deben depender del mecanismo de control de acceso que se defina.
+
+El formato del archivo, su extensión, esquema de serialización, mecanismo de protección de secretos, comandos concretos de exportación/importación y ubicación de almacenamiento quedan pendientes de diseño. No se fijan todavía nombres de parámetros CLI adicionales ni un formato concreto.
+
+La configuración de pertenencia al ecosistema debe mantenerse conceptualmente separada de los parámetros generales de instalación y del estado de la instancia. `--deploy` prepara el software; la importación establece a qué BMC-O se vinculará; `--operate` carga esa configuración y pone la instancia en funcionamiento.
+
 ## 18. BMC-O — WebGUI administrativa
 
 ### 18.1 Objetivo y alcance
@@ -584,7 +666,7 @@ Este esquema expresa límites de responsabilidad. No prescribe todavía una tecn
 
 ### 18.5 Estado de implementación
 
-La primera implementación funcional está disponible en `bmc_o.py` y `webgui.py`. Incluye el endpoint administrativo local, token efímero, servidor WebGUI independiente en otro puerto, actualización automática del panel cada tres segundos y vistas de servidores y tareas. En esta prueba rápida, ambos servidores utilizan `ThreadingHTTPServer` de la biblioteca estándar de Python; la migración de la API de BMC-O al ASGIServer previsto en la arquitectura permanece pendiente. La información se mantiene en memoria: no se integra todavía con KnowledgeSource. El registro de servidores se basa en la identidad declarada en las solicitudes de reclamación y no constituye autenticación criptográfica de BMC-S.
+La primera implementación funcional de la interfaz administrativa de BMC-O está disponible en `bmc_o.py` y `webgui.py`. Incluye el endpoint administrativo local, token efímero, servidor WebGUI independiente en otro puerto, actualización automática del panel cada tres segundos y vistas de servidores y tareas. En esta prueba rápida, ambos servidores utilizan `ThreadingHTTPServer` de la biblioteca estándar de Python; la migración de la API de BMC-O al ASGIServer previsto en la arquitectura permanece pendiente. La información se mantiene en memoria: no se integra todavía con KnowledgeSource. El registro de servidores se basa en la identidad declarada en las solicitudes de reclamación y no constituye autenticación criptográfica de BMC-S.
 
 
 ### 18.6 Registro explícito de instancias BMC-S e información de país
