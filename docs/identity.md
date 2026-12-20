@@ -76,7 +76,6 @@ La implementación del sistema de identidad, la gestión de claves y los tokens 
 Antes de implementar el sistema deberán definirse:
 
 - El procedimiento de provisión criptográfica y quién registra o vincula la clave pública Ed25519 con el UUIDv7. Toda instancia válida de `Entity` debe contener obligatoriamente un objeto `Identity`; la provisión de su clave pública Ed25519 queda pendiente de implementación.
-- Quién emite o registra las identidades y vincula UUIDv7 con claves públicas.
 - Cómo se generan, protegen, distribuyen, rotan y revocan las claves.
 - Cómo se establece y actualiza la confianza entre componentes de un mismo ecosistema.
 - Qué componente emite los tokens y qué claves utiliza para firmarlos.
