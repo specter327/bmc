@@ -11,6 +11,10 @@ BMC es un proyecto de software modular con una arquitectura centralizada.
 - **CapabilitySource:** repositorio autoritativo de módulos, artefactos y contratos `ModuleContract`, con API HTTP, autenticación y roles. BMC-O administra; BMC-S consulta y descarga. Consulta [docs/capability-source.md](docs/capability-source.md).
 - **KnowledgeSource:** fuente persistente PostgreSQL del conocimiento de BMC. Solo BMC-O necesita conectarse; BMC-S no conoce ni utiliza directamente KnowledgeSource. Consulta [docs/knowledge-source.md](docs/knowledge-source.md).
 
+## Modelo de dominio
+
+Los conceptos de Identity, Entity, Role, Module, Task y Campaign, así como sus relaciones, se especifican en [docs/terminology.md](docs/terminology.md). Los modelos Python de identidad y entidad están en `src/entity.py`; los modelos Task y Campaign están en `src/types.py`.
+
 ## Identidad
 
 BMC contempla identidad lógica UUIDv7 e identidad criptográfica Ed25519, incluyendo el uso previsto de firmas para tokens de autorización. La especificación y los aspectos pendientes se documentan en [docs/identity.md](docs/identity.md). Esta capacidad no forma parte del criterio de aceptación del MVP.
