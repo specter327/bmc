@@ -1,32 +1,9 @@
-from abc import ABC, abstractmethod
+"""Compatibility import for the canonical module implementation contract.
 
+The executable contract is defined only in src.module_contract. Operation
+parameter and result payloads are DataValue-validated values, not competing
+placeholder classes.
+"""
+from .module_contract import ModuleContract
 
-class OperationParameters: ...
-class OperationResults: ...
-
-
-class ModuleContract(ABC):
-    @property
-    @abstractmethod
-    def module_identification(self) -> str: ...
-
-    @property
-    @abstractmethod
-    def module_version(self) -> int: ...
-
-    @property
-    @abstractmethod
-    def module_name(self) -> str: ...
-
-    @property
-    @abstractmethod
-    def module_description(self) -> str: ...
-
-    @abstractmethod
-    def verify_parameters(self, parameters: OperationParameters) -> bool: ...
-
-    @abstractmethod
-    def verify_results(self, results: OperationResults) -> bool: ...
-
-    @abstractmethod
-    def execute(self, parameters: OperationParameters) -> OperationResults: ...
+__all__ = ["ModuleContract"]
