@@ -298,7 +298,49 @@ La organización de la aplicación y la distribución de sus componentes tomará
 
 Estas referencias orientan la separación entre entrypoint, launcher, aplicación, interfaces y servicios. Su adaptación a BMC responderá a las necesidades y contratos propios de BMC-O y BMC-S; no implica trasladar literalmente todas las implementaciones de Atlas o Echo.
 
-## 12. Estado de esta especificación
+## 12. Modelo de despliegue y evolución operativa
+
+BMC seguirá una progresión de validación local a despliegue distribuido. El despliegue público no es un requisito para el MVP; se realizará después de integrar y probar las aplicaciones en dispositivos propios.
+
+### 12.1 Desarrollo y validación local
+
+Durante la etapa inicial:
+
+- BMC-O se ejecutará en un computador propio con GNU/Linux (Linux Mint).
+- BMC-S se ejecutará en un celular propio mediante Termux.
+- Se podrá ejecutar otra instancia BMC-S desde un terminal independiente del computador.
+- La conectividad de prueba podrá utilizar una red local o USB tethering.
+
+Las plataformas de interés inmediato son GNU/Linux y Termux, por ser las disponibles para las primeras pruebas. La matriz general de compatibilidad se mantiene en [compatibility.md](compatibility.md); este foco inicial no reduce el objetivo de compatibilidad documentado.
+
+### 12.2 Preparación del despliegue
+
+Después de demostrar el flujo funcional local y el escalamiento con varias instancias BMC-S, se preparará el despliegue:
+
+- Consolidar las aplicaciones y sus dependencias.
+- Documentar instalación, configuración, operación y mantenimiento.
+- Preparar BMC-O para operar en un dispositivo servidor con GNU/Linux.
+- Preparar BMC-S para conectarse desde dispositivos independientes a través de Internet.
+- Validar la configuración de red y los controles de acceso correspondientes al entorno de despliegue.
+
+### 12.3 Despliegue distribuido posterior
+
+En la etapa de operación real, el modelo previsto será:
+
+| Componente | Ubicación prevista |
+|---|---|
+| BMC-O | VPS con GNU/Linux, accesible a través de Internet |
+| BMC-S | Dispositivos independientes de colaboradores voluntarios |
+| Plataformas iniciales de BMC-S | GNU/Linux y Termux |
+| Comunicación | A través de Internet entre BMC-O y las instancias BMC-S |
+
+BMC-O tendrá el rol de orquestador central y BMC-S atenderá las tareas desde los dispositivos en los que esté instalado. La participación de colaboradores requiere que estos instalen y ejecuten BMC-S voluntariamente y autoricen las tareas que acepten realizar.
+
+La exposición de BMC-O en un VPS requiere configurar adecuadamente la superficie de red y proteger sus interfaces administrativas y API. Que el VPS sea accesible desde Internet no significa que todas sus interfaces deban quedar expuestas públicamente.
+
+El despliegue en VPS, la incorporación de colaboradores y la ejecución de tareas reales pertenecen a una etapa posterior a la validación local. El criterio de aceptación del MVP y su secuencia están definidos en [mvp.md](mvp.md).
+
+## 13. Estado de esta especificación
 
 Este documento registra la dirección arquitectónica acordada. No declara implementadas las plataformas de interfaces, los ciclos de vida, la WebGUI, SCIC-Framework ni SCIC-CLI dentro de BMC.
 
