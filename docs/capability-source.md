@@ -73,15 +73,14 @@ Las respuestas externas deben publicar la representación serializada de los esq
 
 ## Descubrimiento dinámico
 
-1. CapabilitySource recorre recursivamente los archivos `.py` del directorio configurado, excluyendo `__pycache__` y los archivos `__init__.py` como candidatos directos.
-2. Los directorios se cargan como paquetes bajo un espacio de nombres privado asociado a la ruta del repositorio.
-3. Si el directorio raíz o un subdirectorio contiene `__init__.py`, su inicializador se ejecuta como parte de la importación del paquete.
-4. Cada archivo candidato se carga mediante `importlib`.
-5. Los imports relativos dentro de los paquetes del repositorio se resuelven dentro de ese espacio de nombres.
-6. CapabilitySource inspecciona únicamente las clases definidas por el archivo cargado, no las clases que este importa.
-7. Identifica las subclases de la clase base canónica `ModuleContract` que declaran `CAPABILITY`.
-8. Valida los metadatos y reconstruye los esquemas DataValue.
-9. Incorpora al catálogo la versión numéricamente más alta de cada identificación.
+1. CapabilitySource recorre recursivamente el repositorio configurado y localiza interfaces de paquete `__init__.py` y archivos Python auxiliares.
+2. Cada directorio de módulo se carga como paquete bajo un espacio de nombres privado asociado a la ruta del repositorio.
+3. El `__init__.py` de cada paquete de módulo es su interfaz pública y se importa mediante `importlib`; los archivos auxiliares pueden ser importados por esa interfaz.
+4. Los imports relativos dentro de los paquetes del repositorio se resuelven dentro de ese espacio de nombres.
+5. CapabilitySource inspecciona las clases definidas por cada interfaz o archivo candidato, no las clases que este importa.
+6. Identifica las subclases de la clase base canónica `ModuleContract` que declaran `CAPABILITY`.
+7. Valida los metadatos y reconstruye los esquemas DataValue.
+8. Incorpora al catálogo la versión numéricamente más alta de cada identificación.
 
 Los módulos importados correctamente se conservan en `sys.modules` y se reutilizan en llamadas posteriores a `load()`; no se vuelven a ejecutar sus efectos de importación en cada carga. Los cambios en el código de los módulos requieren reiniciar el proceso para que se importen las nuevas versiones. Si una carga falla, CapabilitySource retira de `sys.modules` los paquetes y módulos que esa carga alcanzó a incorporar.
 
@@ -123,14 +122,16 @@ results_valid = module.validate_results({"ok": True})
 El repositorio contiene una colección de módulos que cumplen el contrato canónico ModuleContract:
 
 ```text
-CapabilitySource/
-  Modules/
-    ModuleX/
-    ModuleY/
-    ModuleZ/
+modules/
+  module_x/
+    __init__.py  # Interfaz pública y declaración ModuleContract/CAPABILITY
+    ...
+  module_y/
+    __init__.py
+    ...
 ```
 
-Cada módulo publicado debe declarar su identificación estable, versión y contratos de parámetros y resultados mediante ModuleContract y DataValue. El artefacto descargable contiene la implementación del módulo; el catálogo expone la información necesaria para descubrirlo y comprobar su contrato.
+Cada módulo publicado es un paquete Python. Su `__init__.py` constituye la interfaz de entrada y declara la implementación que hereda de `ModuleContract), junto con `CAPABILITY` y sus esquemas DataValue de parámetros y resultados. Los demás archivos del directorio contienen la implementación auxiliar que necesite el paquete. El artefacto descargable contiene el paquete completo; el catálogo expone la información necesaria para descubrirlo y comprobar su contrato.
 
 ## Configuración de conexión y acceso
 
@@ -196,6 +197,6 @@ El servicio puede compartir infraestructura física con BMC-O, pero conserva su 
 
 ## Implementación actual y objetivo arquitectónico
 
-La implementación local existente en src/capability_source.py descubre módulos Python mediante importlib desde un directorio configurado y valida ModuleContract/DataValue. Este mecanismo es el cargador local de capacidades; todavía no implementa el servicio HTTP remoto, el repositorio de artefactos, las credenciales/roles ni las operaciones administrativas y de usuario descritas en este documento.
+La implementación local existente en `src/capability_source.py` descubre paquetes Python mediante `importlib` desde un directorio configurado. El `__init__.py` de cada paquete es la interfaz pública del módulo y declara la clase que cumple `ModuleContract` y su metadata `CAPABILITY`; CapabilitySource valida sus esquemas DataValue. Este mecanismo es el cargador local de capacidades; todavía no implementa el servicio HTTP remoto, el repositorio de artefactos, las credenciales/roles ni las operaciones administrativas y de usuario descritas en este documento.
 
 La evolución deberá conservar el contrato ModuleContract y la validación DataValue, integrando el cargador local con el servicio de repositorio. La importación dinámica ejecuta código: los artefactos descargados deben tratarse como software instalado explícitamente y de confianza, no como código que deba ejecutarse automáticamente por el mero hecho de consultarlo o descargarlo.
