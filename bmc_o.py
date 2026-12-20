@@ -83,8 +83,18 @@ def configure_geoip():
         from geoip2.database import Reader
         GEOIP_READER = Reader(database)
         print("[BMC-O] Local GeoIP country database loaded.")
+    except FileNotFoundError:
+        print(
+            f"[BMC-O] GeoIP database not found at {database!r}; "
+            "country and flag display are disabled. Registration and orchestration continue."
+        )
+        GEOIP_READER = None
     except Exception as exc:
-        raise RuntimeError(f"Could not load GeoIP database {database!r}: {exc}") from exc
+        print(
+            f"[BMC-O] Could not load GeoIP database {database!r}: {exc}. "
+            "Country and flag display are disabled; registration and orchestration continue."
+        )
+        GEOIP_READER = None
 
 
 def observed_client_ip(handler):
