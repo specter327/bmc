@@ -12,7 +12,7 @@ Este documento establece el vocabulario conceptual de BMC. Las definiciones desc
 
 Operación ejecutable como unidad individual y sin estado (*stateless*). Es una unidad funcional compuesta por código y datos.
 
-En la implementación Python, un módulo se distribuye y organiza como un paquete: un directorio que contiene `__init__.py) como interfaz pública y los archivos auxiliares que necesite. El paquete implementa el contrato canónico `ModuleContract` y declara sus metadatos y esquemas DataValue mediante `CAPABILITY`.
+En la implementación Python, un módulo se distribuye y organiza como un paquete: un directorio que contiene `__init__.py` como interfaz pública y los archivos auxiliares que necesite. El paquete implementa el contrato canónico `ModuleContract` y declara sus metadatos y esquemas DataValue mediante `CAPABILITY`.
 
 El módulo representa **la capacidad**: define qué se puede hacer y proporciona la implementación de cómo hacerlo.
 
