@@ -524,11 +524,11 @@ BMC-S puede realizar un registro explícito ante BMC-O mediante la opción de ej
 Durante el registro:
 
 - BMC-S declara su identificación y el sistema operativo mediante `platform.system()` y `platform.release()`.
-- BMC-O obtiene la dirección IP observada directamente de la conexión TCP entrante (`client_address`); no confía en cabeceras reenviadas como `X-Forwarded-For`.
+- BMC-O obtiene la dirección IP del par TCP. Si la conexión llega a través de un proxy configurado explícitamente en `BMC_TRUSTED_PROXIES`, puede resolver la IP de origen mediante `X-Forwarded-For`; ignora esa cabecera para pares que no pertenezcan a una red proxy configurada. En un túnel local, el operador debe configurar únicamente la dirección/red del proceso proxy que controla.
 - BMC-O conserva la IP y los metadatos declarados en el registro en memoria. No mantiene historial de direcciones ni historial geográfico.
 - El registro devuelve la dirección observada para confirmación. La IP no se utiliza como identidad ni como mecanismo de autenticación.
 
-La determinación de país es opcional y local. BMC-O utiliza la biblioteca Python `geoip2` con una base MaxMind GeoLite2 Country en formato MMDB proporcionada y configurada por el operador mediante `BMC_GEOIP_COUNTRY_DB`. No realiza consultas a servicios GeoIP externos ni transmite la dirección IP a terceros. Solo se intenta resolver país para direcciones globalmente enrutable; las direcciones privadas, loopback o no globales no reciben país ni bandera. La bandera mostrada en WebGUI corresponde al código de país de la base local, no a una ubicación precisa.
+La determinación de país es opcional y local. Si BMC-O está detrás de un túnel o proxy, la IP TCP observada puede ser la del propio proxy; para resolver la IP externa, el operador debe declarar sus redes de confianza en `BMC_TRUSTED_PROXIES`. Solo se acepta `X-Forwarded-For` cuando el par TCP pertenece a una de esas redes. La determinación de país utiliza la biblioteca Python `geoip2` con una base MaxMind GeoLite2 Country en formato MMDB proporcionada y configurada por el operador mediante `BMC_GEOIP_COUNTRY_DB`. No realiza consultas a servicios GeoIP externos ni transmite la dirección IP a terceros. Solo se intenta resolver país para direcciones globalmente enrutable; las direcciones privadas, loopback o no globales no reciben país ni bandera. La bandera mostrada en WebGUI corresponde al código de país de la base local, no a una ubicación precisa.
 
 La WebGUI presenta identificación, sesión, IP observada, bandera/nombre de país cuando la base local resuelve el dato y sistema operativo declarado. Los datos se mantienen en memoria y se pierden al reiniciar BMC-O. El registro no constituye autenticación criptográfica: las solicitudes de registro no están autenticadas en el MVP y los metadatos del sistema operativo son declarativos.
 
@@ -542,6 +542,8 @@ Para activar la resolución de país, el operador debe instalar las dependencias
 
 ```sh
 export BMC_GEOIP_COUNTRY_DB=/ruta/a/GeoLite2-Country.mmdb
+# Solo si BMC-O recibe conexiones desde un proxy local controlado:
+export BMC_TRUSTED_PROXIES=127.0.0.1/32,::1/128
 python3 bmc_o.py
 ```
 
