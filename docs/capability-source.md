@@ -2,11 +2,13 @@
 
 ## Responsabilidad
 
-CapabilitySource es el repositorio autoritativo de módulos de un ecosistema BMC. Mantiene los artefactos de los módulos y el catálogo de sus capacidades, metadatos y contratos. Se ofrece como un servicio independiente con una API HTTP; puede desplegarse en el mismo dispositivo que BMC-O o en otro servidor.
+CapabilitySource es el repositorio autoritativo de módulos del ecosistema BMC. Mantiene los artefactos, el catálogo de capacidades, metadatos y contratos de módulos. Durante el MVP se administra localmente desde BMC-O y forma parte de su composición como `CapabilitySourceService`; no es un proceso, servidor ni dispositivo independiente.
 
-El BMC-O de cada ecosistema conoce la dirección, el puerto y la credencial administrativa del CapabilitySource autoritativo. BMC-O tiene el rol `admin`; las instancias BMC-S acceden con el rol `user`. CapabilitySource autentica las solicitudes y aplica autorización según el rol. El mecanismo de provisión y control de acceso de BMC-S autorizados está pendiente de definición.
+CapabilitySource conserva un límite funcional propio y expone su API mediante un router que se monta en el ASGIServer común de BMC-O. El servidor HTTP/ASGI pertenece a la aplicación BMC-O y aloja las rutas de sus servicios; CapabilitySource no crea ni administra un servidor HTTP separado.
 
-CapabilitySource administra el catálogo y distribuye artefactos solicitados por usuarios autorizados. No orquesta tareas ni ejecuta directamente las operaciones de los módulos.
+BMC-O administra el repositorio y el catálogo. BMC-S consume las operaciones que se habiliten para servidores. La separación entre operaciones administrativas y de consulta/descarga se conserva como límite de autorización; el mecanismo concreto de autenticación y autorización para esas operaciones permanece sujeto a su definición e implementación.
+
+CapabilitySource administra el catálogo y distribuye artefactos solicitados por consumidores autorizados. No orquesta tareas ni ejecuta directamente las operaciones de los módulos.
 
 ## Contrato del módulo
 
@@ -133,22 +135,20 @@ modules/
 
 Cada módulo publicado es un paquete Python. Su `__init__.py` constituye la interfaz de entrada y expone la implementación que hereda de `ModuleContract`; la clase de implementación declara `CAPABILITY` y sus esquemas DataValue de parámetros y resultados. La implementación debe proporcionar `execute`, `verify_parameters` y `verify_results`; CapabilitySource no registra clases que permanezcan abstractas por incumplir esos métodos. Los demás archivos del directorio contienen la implementación auxiliar que necesite el paquete. El artefacto descargable contiene el paquete completo; el catálogo expone la información necesaria para descubrirlo y comprobar su contrato.
 
-## Configuración de conexión y acceso
+## Configuración y autorización
 
-CapabilitySource se configura mediante los siguientes parámetros:
+CapabilitySource es local a la instalación de BMC-O durante el MVP. Por ello, BMC-O no necesita una dirección de red, un puerto ni una credencial de conexión para localizar un servicio CapabilitySource remoto: la integración se realiza mediante la composición de servicios y el contrato interno de BMC-O.
 
-| Parámetro | Tipo / restricción | Descripción |
-|---|---|---|
-| `address` | IPv4, IPv6 o nombre DNS | Dirección del servicio CapabilitySource. |
-| `port` | Entero entre 1 y 65535 | Puerto HTTP del servicio. |
-| `role` | `admin` o `user` | Rol con el que se autentica el consumidor. |
-| `password` | Cadena; solo para `admin` | Credencial del administrador, utilizada por BMC-O. |
+Las operaciones se separan conceptualmente por autoridad:
 
-BMC-O se conecta con el rol `admin` y utiliza la contraseña administrativa para gestionar el repositorio y el catálogo. BMC-S accede con el rol `user`, limitado a las operaciones de consulta y descarga autorizadas.
+| Consumidor | Operaciones previstas |
+|---|---|
+| BMC-O (`admin`) | Añadir, actualizar, eliminar, habilitar y deshabilitar módulos; administrar el catálogo. |
+| BMC-S (`user`) | Consultar módulos y contratos, y descargar módulos habilitados cuando la API de BMC-O lo autorice. |
 
-**Pendiente de definición:** todavía no está establecido el mecanismo mediante el cual BMC-O controlará y habilitará el acceso de sus instancias BMC-S autorizadas a CapabilitySource. La arquitectura de identidad de BMC contempla UUIDv7 para identidad lógica y Ed25519 para identidad criptográfica; las firmas Ed25519 podrán respaldar tokens de autorización para el rol `user`. Quedan por definir la emisión, distribución, validación, vigencia y revocación de esos tokens, así como la distribución de claves públicas de confianza. No se presupone que BMC-S comparta la contraseña administrativa ni que el mecanismo de tokens esté implementado.
+Los nombres `admin` y `user` describen los permisos funcionales previstos; no establecen por sí mismos un mecanismo de autenticación ya implementado. La emisión, distribución, validación, vigencia y revocación de credenciales o tokens para BMC-S siguen pendientes. No se presupone que BMC-S comparta credenciales administrativas.
 
-La dirección y el puerto identifican el servicio, independientemente de que se despliegue en el mismo dispositivo que BMC-O o en un servidor remoto.
+El puerto y la dirección de red corresponden al ASGIServer de BMC-O, que aloja los routers de los servicios. CapabilitySource no tiene un endpoint de red ni un puerto independiente en el MVP.
 
 ## API y operaciones
 
@@ -186,17 +186,16 @@ Las operaciones de administración no están disponibles para el rol usuario. La
 
 ## Despliegue y autoridad
 
-CapabilitySource puede desplegarse:
+En el MVP existe una instancia autoritativa de CapabilitySource por ecosistema y su repositorio reside localmente en la instalación de BMC-O. `CapabilitySourceService` administra ese repositorio dentro de la composición de BMC-O y expone sus operaciones mediante un router montado en el ASGIServer de BMC-O.
 
-1. En el mismo dispositivo servidor que BMC-O, como servicio independiente.
-2. En un dispositivo servidor distinto, accesible desde BMC-O y BMC-S mediante la red.
+CapabilitySource no tiene un ciclo de vida de proceso independiente ni requiere instalación en otro dispositivo. Su ciclo de vida como servicio queda subordinado al ciclo de vida de la aplicación BMC-O: se compone, inicializa y detiene junto con los demás servicios de la aplicación.
 
-En ambos casos existe una única fuente autoritativa configurada para cada ecosistema BMC. La configuración de BMC-O debe identificar explícitamente la dirección, el puerto, el rol `admin` y la contraseña administrativa de esa fuente. BMC-S utiliza el rol `user` para consultar, enumerar y descargar módulos. El procedimiento por el que BMC-O autoriza y habilita a sus BMC-S para obtener acceso queda pendiente de definición.
-
-El servicio puede compartir infraestructura física con BMC-O, pero conserva su propio límite funcional, API, autenticación y ciclo de vida. La co-ubicación no significa que CapabilitySource forme parte del proceso de BMC-O.
+La separación de CapabilitySource hacia un servicio compartido o una instalación independiente podrá evaluarse en una arquitectura futura, por ejemplo, si varias instancias BMC-O necesitan consumir un catálogo común. Esa posibilidad no forma parte del MVP ni altera la ubicación local definida para esta etapa.
 
 ## Implementación actual y objetivo arquitectónico
 
-La implementación local existente en `src/capability_source.py` descubre paquetes Python mediante `importlib` desde un directorio configurado. El `__init__.py` de cada paquete es la interfaz pública del módulo y expone la clase que cumple `ModuleContract` y declara `CAPABILITY`; CapabilitySource valida sus esquemas DataValue. Este mecanismo es el cargador local de capacidades; todavía no implementa el servicio HTTP remoto, el repositorio de artefactos, las credenciales/roles ni las operaciones administrativas y de usuario descritas en este documento.
+La implementación existente en `src/capability_source.py` descubre paquetes Python mediante `importlib` desde un directorio configurado. El `__init__.py` de cada paquete es la interfaz pública del módulo y expone la clase que cumple `ModuleContract` y declara `CAPABILITY`; CapabilitySource valida sus esquemas DataValue. Este cargador local constituye la base técnica del repositorio de capacidades.
 
-La evolución deberá conservar el contrato ModuleContract y la validación DataValue, integrando el cargador local con el servicio de repositorio. La importación dinámica ejecuta código: los artefactos descargados deben tratarse como software instalado explícitamente y de confianza, no como código que deba ejecutarse automáticamente por el mero hecho de consultarlo o descargarlo.
+La arquitectura objetivo integra el cargador y la administración del repositorio en `CapabilitySourceService`, dentro de BMC-O, y expone sus operaciones a través del router de servicio montado en el ASGIServer de BMC-O. La API de servicio, la administración completa de artefactos y los mecanismos de autorización descritos en este documento no deben considerarse implementados solo por estar especificados.
+
+La importación dinámica ejecuta código: los módulos deben proceder de fuentes de confianza y ser incorporados explícitamente al repositorio administrado. La consulta o descarga de un artefacto no debe provocar por sí sola su ejecución. El directorio de módulos no es un sandbox y no debe aceptar código arbitrario de clientes o agentes.
