@@ -371,13 +371,13 @@ class CapabilitySource:
                         continue
                     if not self._is_module_contract(module_class):
                         continue
+                    if "CAPABILITY" not in vars(module_class):
+                        continue
                     if inspect.isabstract(module_class):
                         raise CapabilitySourceError(
                             f"Module implementation {module_class.__qualname__} "
                             f"in {source_path} does not implement ModuleContract"
                         )
-                    if "CAPABILITY" not in vars(module_class):
-                        continue
 
                     declaration = vars(module_class)["CAPABILITY"]
                     module = CapabilityModule.from_declaration(
