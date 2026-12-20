@@ -138,7 +138,6 @@ class CapabilitySourceTests(unittest.TestCase):
         self.assertEqual(marker.read_text(encoding="utf-8"), "initialized")
 
     def test_package_relative_imports_are_supported(self):
-        self.write_module("nested/__init__.py", '"""Test capability package."""\n')
         self.write_module(
             "nested/contract.py",
             "from src.module_contract import ModuleContract\n",
@@ -147,7 +146,7 @@ class CapabilitySourceTests(unittest.TestCase):
             "from src.module_contract import ModuleContract",
             "from .contract import ModuleContract",
         )
-        self.write_module("nested/example.py", module_source)
+        self.write_module("nested/__init__.py", module_source)
 
         modules = CapabilitySource(self.root).load()
 
