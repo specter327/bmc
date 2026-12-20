@@ -147,7 +147,6 @@ Ejemplos de invocación:
 ./bmc-s.py --operate
 ./bmc-s.py --retract
 ./bmc-s.py --interface-cli
-./bmc-s.py --interface-web
 ```
 
 Los ejemplos muestran el contrato objetivo. Para BMC-O, `cli` y `web` son los nombres canónicos de interfaz. La disponibilidad efectiva depende de que la interfaz esté implementada y registrada. La interfaz se ejecuta como consumidor externo de una instancia operativa; no se despliega ni se instala mediante el parámetro de selección.
@@ -309,7 +308,7 @@ bmc-X/
 
 La notación `bmc-X` y `bmc-x.py` representa la aplicación concreta: `bmc-o/` con `bmc-o.py` para BMC-O, y `bmc-s/` con `bmc-s.py` para BMC-S.
 
-### 10.0 Organización arquitectónica: Core, Interfaces, Services y Application
+### 10.1 Organización arquitectónica: Core, Interfaces, Services y Application
 
 La estructura interna sigue la composición de Atlas y separa explícitamente cuatro áreas:
 
@@ -320,13 +319,13 @@ La estructura interna sigue la composición de Atlas y separa explícitamente cu
 
 Las interfaces son hermanas arquitectónicas de la aplicación, no dependencias que deban iniciarse dentro de ella. El ejecutable y el launcher permiten seleccionar una interfaz standalone, mientras que los modos de ciclo de vida componen la aplicación propiamente dicha.
 
-### 10.1 Punto de entrada y composición
+### 10.2 Punto de entrada y composición
 
 - **Entrypoint (`bmc-x.py`):** punto de entrada ejecutable. Mantiene una responsabilidad reducida y transfiere el control al launcher.
 - **Launcher (`launcher.py`):** coordina el modo de ejecución solicitado y el inicio de la composición de la aplicación.
 - **Application (`src/app.py`):** declara la composición concreta, integrando el núcleo y los servicios de BMC-O, y exponiendo la API de aplicación. Las interfaces externas no forman parte de esta composición.
 
-### 10.2 Interfaces
+### 10.3 Interfaces
 
 El directorio `src/interfaces/` contiene implementaciones de interfaces autónomas, no servicios que se inicien dentro de la instancia operativa. Para BMC-O contempla:
 
@@ -338,7 +337,7 @@ La interpretación de parámetros del ejecutable pertenece al límite de entrada
 
 La presencia de un módulo en el esquema no implica que deba estar implementado o habilitado en ambas aplicaciones.
 
-### 10.3 Servicios
+### 10.4 Servicios
 
 El paquete `src/services/` separa los servicios por dominio:
 
@@ -347,7 +346,7 @@ El paquete `src/services/` separa los servicios por dominio:
 
 Los subdirectorios son ilustrativos. Cada aplicación incorporará los servicios que correspondan a sus responsabilidades, conservando la separación entre servicios comunes de aplicación y servicios específicos del componente.
 
-### 10.4 Paquetes de módulos
+### 10.5 Paquetes de módulos
 
 Los módulos funcionales se organizan como paquetes Python bajo `src/modules/`. Cada módulo tiene un directorio propio; su `__init__.py` constituye la interfaz pública y expone la implementación que cumple el contrato canónico `ModuleContract`; la clase de implementación declara sus metadatos `CAPABILITY`.
 
@@ -432,7 +431,7 @@ El despliegue en VPS, la incorporación de colaboradores y la ejecución de tare
 
 ## 13. Estado de esta especificación
 
-Este documento registra la dirección arquitectónica acordada. No declara implementadas las plataformas de interfaces, los ciclos de vida, la WebGUI, SCIC-Framework ni SCIC-CLI dentro de BMC.
+Este documento registra la dirección arquitectónica acordada y distingue el contrato objetivo del estado real del código. La composición completa basada en Core, Interfaces, Services y Application, así como el ciclo de vida `--deploy` / `--operate` / `--retract` y el contrato standalone de `--interface-*`, todavía requieren implementación. Existe una WebGUI administrativa inicial independiente, descrita en la sección 18, pero su presencia no significa que el nuevo contrato de interfaces y launcher ya esté implementado. La migración al ASGIServer previsto también permanece pendiente.
 
 La implementación deberá mantener la matriz de compatibilidad definida en [compatibility.md](compatibility.md) y documentar las diferencias entre el objetivo arquitectónico y las capacidades realmente operativas.
 
