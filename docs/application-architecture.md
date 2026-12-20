@@ -362,3 +362,58 @@ La separación de responsabilidades será:
 Actualmente, el almacenamiento operativo de tareas en BMC-O es en memoria. La ampliación de KnowledgeSource para persistir tareas y campañas, así como su integración con BMC-O, está pendiente. Por tanto, esta sección define el objetivo arquitectónico y no afirma que la persistencia de tareas y campañas ya esté implementada.
 
 La definición detallada del dominio persistente y del estado de implementación se mantiene en [knowledge-source.md](knowledge-source.md).
+
+## 15. Flujos de interacción y capacidades
+
+Los siguientes diagramas expresan las relaciones funcionales entre los componentes de BMC. Son vistas lógicas de la arquitectura; no representan endpoints, protocolos, cardinalidades obligatorias ni un estado de implementación concreto.
+
+### 15.1 Flujo extremo a extremo: consumidor, campañas, tareas y servidores
+
+El consumidor solicita a BMC-O la creación o gestión de una campaña o de una tarea individual. BMC-O administra esos elementos y distribuye las tareas que correspondan entre las instancias BMC-S disponibles. El diagrama muestra varias instancias de BMC-S para representar la posibilidad de atención distribuida.
+
+```mermaid
+flowchart LR
+    C[Consumidor]
+    O[BMC-O<br/>Orquestador]
+    CP[Campaña]
+    T[Tarea]
+    S1[BMC-S · Instancia 1]
+    S2[BMC-S · Instancia 2]
+    S3[BMC-S · Instancia 3]
+
+    C -->|solicita| O
+    O -->|registra y administra| CP
+    O -->|registra y administra| T
+    CP -.->|agrupa tareas| T
+    O -->|distribuye tareas| S1
+    O -->|distribuye tareas| S2
+    O -->|distribuye tareas| S3
+    S1 -->|reporta resultados| O
+    S2 -->|reporta resultados| O
+    S3 -->|reporta resultados| O
+```
+
+Una campaña representa una agrupación de tareas gestionada por BMC-O. Una tarea individual también puede solicitarse sin formar parte de una campaña. Las instancias BMC-S atienden tareas compatibles y reportan sus resultados a BMC-O; BMC-O conserva la responsabilidad de orquestación y no ejecuta los módulos de las tareas.
+
+La cantidad de instancias BMC-S del diagrama es ilustrativa, no un límite del sistema.
+
+### 15.2 Distribución de capacidades: CapabilitySource
+
+CapabilitySource es la fuente común del catálogo de módulos, capacidades y contratos. Tanto BMC-O como BMC-S consultan ese catálogo: BMC-O lo utiliza para conocer y validar las capacidades que puede ofrecer, mientras que BMC-S lo utiliza para conocer los módulos disponibles localmente y sus contratos de ejecución.
+
+```mermaid
+flowchart TB
+    CS[CapabilitySource<br/>Catálogo de capacidades]
+    O[BMC-O<br/>Orquestador]
+    S[BMC-S<br/>Servidor]
+
+    CS -->|metadatos y contratos| O
+    CS -->|metadatos y contratos| S
+    O <-->|comunicación operativa| S
+```
+
+La relación con CapabilitySource es de consulta del catálogo por ambos componentes. La comunicación operativa entre BMC-O y BMC-S es independiente de esa fuente: CapabilitySource no asigna ni reclama tareas, no transmite órdenes y no ejecuta módulos.
+
+La compatibilidad de una tarea requiere que la identificación y la versión del módulo requerido coincidan exactamente con las disponibles en BMC-S. La definición del catálogo y del mecanismo de descubrimiento dinámico se encuentra en [capability-source.md](capability-source.md).
+
+Estos diagramas describen el modelo arquitectónico. No implican que la persistencia de campañas y tareas en KnowledgeSource, ni todos los intercambios representados, estén implementados actualmente.
