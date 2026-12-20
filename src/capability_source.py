@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import importlib.machinery
 import importlib.util
+import inspect
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -370,6 +371,11 @@ class CapabilitySource:
                         continue
                     if not self._is_module_contract(module_class):
                         continue
+                    if inspect.isabstract(module_class):
+                        raise CapabilitySourceError(
+                            f"Module implementation {module_class.__qualname__} "
+                            f"in {source_path} does not implement ModuleContract"
+                        )
                     if "CAPABILITY" not in vars(module_class):
                         continue
 
