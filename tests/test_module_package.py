@@ -2,18 +2,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from datavalue import PrimitiveData
-
 from src.capability_source import CapabilitySource
 
 
 class ModulePackageDiscoveryTests(unittest.TestCase):
-    def test_package_initializer_is_the_module_interface(self):
+    def test_package_initializer_exposes_implementation_as_public_interface(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             package = root / "sample"
             package.mkdir()
-            (package / "__init__.py").write_text(
+            (package / "implementation.py").write_text(
                 '''
 from datavalue import PrimitiveData
 from src.module_contract import ModuleContract
@@ -35,9 +33,12 @@ class SampleModule(ModuleContract):
 ''',
                 encoding="utf-8",
             )
+            (package / "__init__.py").write_text(
+                "from .implementation import SampleModule\n",
+                encoding="utf-8",
+            )
 
-            source = CapabilitySource(root)
-            modules = source.load()
+            modules = CapabilitySource(root).load()
 
             self.assertEqual(len(modules), 1)
             self.assertEqual(modules[0].module_identification, "module.sample")
