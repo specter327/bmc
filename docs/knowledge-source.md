@@ -17,23 +17,28 @@ KnowledgeSource deberá almacenar, como mínimo, las siguientes categorías de i
 
 ### Perfiles de entidades
 
-- Perfiles `Entity` entregados explícitamente por los componentes autorizados.
-- Identificación lógica, rol y perfil asociado.
-- Información necesaria para consultar los perfiles persistidos.
+- Entidades `Entity` entregadas explícitamente por los componentes autorizados.
+- Identidad lógica UUIDv7 y, cuando esté provisionada, clave pública Ed25519 asociada.
+- Perfil y rol de cada entidad.
+- Información necesaria para consultar las entidades persistidas.
+
+Una Entity válida contiene obligatoriamente Identity, Profile y Role. El rol de entidad solo admite `ORCHESTRATOR` y `SERVER`; no representa los permisos `admin`/ `user` de CapabilitySource.
 
 ### Tareas
 
 - Registros de tareas creadas por BMC-O.
-- Definición de la tarea y referencia al módulo/capacidad requerido.
-- Parámetros y datos asociados a la tarea.
-- Información necesaria para conocer su situación dentro del ciclo operativo de BMC, incluidas las tareas pendientes y las finalizadas.
-- Resultados y datos de finalización reportados o registrados.
+- Identificación única generada al crear la tarea.
+- Identificación de campaña opcional; obligatoria como correlación cuando la tarea pertenece a una campaña.
+- Identificación y versión exacta del módulo requerido.
+- Parámetros de operación, estado, resultados y error de ejecución cuando corresponda.
+- Estado operativo: `PENDING`, `EXECUTING`, `FINISHED` o `FAILED`.
 
 ### Campañas
 
-- Registros y definición de campañas.
-- Conjunto de tareas que componen cada campaña y sus relaciones.
-- Parámetros y metadatos propios de la campaña.
+- Identificación única, aleatoria y generada al crear la campaña.
+- Nombre y descripción.
+- Lista de tareas individuales vinculadas a la campaña.
+- Relación de correlación consistente: cada tarea de la lista contiene la misma `campaign_identification` de su campaña.
 - Información de progreso y resultados agregados que BMC-O necesite conservar.
 
 ### Auditoría
@@ -41,7 +46,7 @@ KnowledgeSource deberá almacenar, como mínimo, las siguientes categorías de i
 - Eventos explícitos de auditoría relacionados con las operaciones de BMC.
 - Actor, acción, detalles y fecha de registro.
 
-Estas categorías describen el alcance de conocimiento que deberá persistirse. No establecen por sí mismas estados adicionales, firmas, identidades ni mecanismos de verificación como requisitos del MVP. Los contratos y el modelo de datos concretos se definirán conforme evolucione el dominio de tareas y campañas.
+Estas categorías describen el alcance de conocimiento que deberá persistirse. No establecen por sí mismas estados adicionales, firmas, identidades ni mecanismos de verificación como requisitos del MVP. Los modelos de dominio `Entity`, `Task` y `Campaign` están definidos en código. El diseño de las tablas PostgreSQL, las relaciones físicas y la API de persistencia se definirán por separado; este documento no anticipa una abstracción repository ni un esquema SQL todavía no diseñado.
 
 ## Relación con el almacenamiento en memoria de BMC-O
 
@@ -158,3 +163,15 @@ Los perfiles pueden contener hostname y direcciones IP locales. Los registros de
 KnowledgeSource es una dependencia de persistencia del ecosistema gestionada a través de BMC-O. BMC-O es el único componente BMC que necesita conocer y conectarse a KnowledgeSource para consultar y persistir tareas, campañas, perfiles y auditoría.
 
 BMC-S no necesita conocer la existencia técnica de KnowledgeSource ni disponer de su dirección, puerto o credenciales. BMC-S reporta la información operativa a BMC-O mediante el contrato de comunicación correspondiente; BMC-O es responsable de persistirla en KnowledgeSource. No se establece conectividad directa entre BMC-S y la base de datos.
+
+## Modelos de dominio
+
+Los modelos Python actuales se encuentran en:
+- `src/entity.py`: `Identity`, `Profile`, `Role` y `Entity`.
+- `src/types.py`: `Task`, `TaskStatus` y `Campaign`.
+
+`Task` es la unidad individual de ejecución y conserva la identificación y versión exactas del módulo requerido. `campaign_identification` es opcional para tareas independientes y debe corresponder a la campaña cuando la tarea pertenece a una.
+
+`Campaign` contiene objetos Task individuales. Al añadir una tarea a una campaña, el modelo establece su identificador de correlación; no permite vincular una tarea que ya pertenece a otra campaña ni duplicar una tarea dentro de la misma lista.
+
+Estos modelos definen el dominio serializable, no la implementación de persistencia. La persistencia PostgreSQL de tareas y campañas sigue pendiente.
