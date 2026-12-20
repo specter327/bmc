@@ -43,6 +43,6 @@ Configurar las variables `BMC_KNOWLEDGE_DB_HOST`, `BMC_KNOWLEDGE_DB_PORT`, `BMC_
 
 KnowledgeSource solo persiste perfiles y eventos que el llamador le entrega expresamente. No recolecta ni transmite datos automáticamente y no gestiona tareas. Detalles: [docs/knowledge-source.md](docs/knowledge-source.md).
 
-## Ecosistemas independientes
+## Privacidad de red (planteamiento hipotético)\n\nLa posible evaluación de Tor como tecnología de privacidad de transporte se documenta en [docs/tor-network.md](docs/tor-network.md). Es una propuesta hipotética, no forma parte del MVP ni representa una decisión de implementación.\n\n## Ecosistemas independientes
 
 Pueden existir múltiples ecosistemas BMC independientes. Cada operador administra su propio BMC-O, CapabilitySource y conjunto de instancias BMC-S, y distribuye a sus servidores el software, módulos, datos, archivos y paquetes de configuración necesarios. Un ecosistema no tiene relación ni confianza implícita con los demás. Consulta [docs/application-architecture.md](docs/application-architecture.md).
