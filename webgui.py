@@ -70,7 +70,7 @@ const date=value=>value?new Date(value).toLocaleString():"—";
 const flagFromCode=code=>{if(!/^[A-Z]{2}$/.test(code||""))return "";return String.fromCodePoint(...[...code].map(ch=>0x1F1E6+ch.charCodeAt(0)-65));};
 function rows(id,items,render,columns){const shown=items.slice(0,30);el(id).innerHTML=shown.length?shown.map(render).join(""):`<tr><td colspan="${columns}" class="empty">Sin registros</td></tr>`;const note=el(id==="servers"?"servers-note":id.replace("-list","-note"));if(note)note.textContent=items.length>30?`Mostrando 30 de ${items.length} registros.`:items.length?`${items.length} registro(s)`:"";}
 function filterTable(inputId,tableIds){const query=el(inputId).value.trim().toLowerCase();let shown=0,total=0;for(const id of tableIds){for(const row of el(id).querySelectorAll("tr")){if(row.querySelector(".empty"))continue;total++;const match=row.textContent.toLowerCase().includes(query);row.hidden=!match;if(match)shown++;}}return {shown,total};}
-function applyFilters(){const servers=filterTable("server-filter",["servers"]);const tasks=filterTable("task-filter",["pending-list","executing-list","finished-list","failed-list"]);el("task-filter-count").textContent=`Coincidencias: ${tasks.shown} de ${tasks.total}`;}
+function applyFilters(){filterTable("server-filter",["servers"]);const tasks=filterTable("task-filter",["pending-list","executing-list","finished-list","failed-list"]);el("task-filter-count").textContent=`Coincidencias: ${tasks.shown} de ${tasks.total}`;}
 async function refresh(){
  try{
   const response=await fetch("/api/overview",{cache:"no-store"});
@@ -85,7 +85,8 @@ async function refresh(){
   rows("executing-list",tasks.filter(t=>t.status==="EXECUTING").sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at))),t=>`<tr><td>${esc(t.task_identification)}</td><td>${mod(t)}</td><td>${esc(t.assigned_to)}</td><td>${esc(date(t.updated_at))}</td></tr>`,4);
   rows("finished-list",tasks.filter(t=>t.status==="FINISHED").sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at))),t=>`<tr><td>${esc(t.task_identification)}</td><td>${mod(t)}</td><td>${esc(t.assigned_to)}</td><td>${esc(date(t.updated_at))}</td></tr>`,4);
   rows("failed-list",tasks.filter(t=>t.status==="FAILED").sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at))),t=>`<tr><td>${esc(t.task_identification)}</td><td>${mod(t)}</td><td>${esc(t.error)}</td></tr>`,3);
-  applyFilters();\n  el("status").textContent="Actualizado: "+new Date().toLocaleTimeString();
+  applyFilters();
+  el("status").textContent="Actualizado: "+new Date().toLocaleTimeString();
  }catch(error){el("status").innerHTML='<span class="error">'+esc(error.message)+'</span>';}
 }
 el("refresh").addEventListener("click",refresh);
