@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import socket
+import ssl
+import threading
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -13,10 +15,9 @@ import uuid
 from src.capability_source import CapabilitySource
 from src.modules.get import GetModule
 
-DEFAULT_ORCHESTRATOR = "10.202.154.93"
-DEFAULT_PORT = 12221
+DEFAULT_ORCHESTRATOR = "https://unexpelled-naissant-meta.ngrok-free.dev"
 MODULE_IDENTIFICATION = "01a26964-892f-7be8-b532-3d64f20b6ad7"
-MODULE_VERSION = 1
+MODULE_VERSION = 2
 MAX_RESPONSE = 96 * 1024
 MAX_HEADER = 16 * 1024
 
@@ -25,24 +26,26 @@ def request_json(base_url, path, payload=None, timeout=10):
     """Send one bounded HTTP request over a direct TCP socket (no proxy handling)."""
     method = "POST" if payload is not None else "GET"
     parsed = urlsplit(base_url)
-    if parsed.scheme != "http" or not parsed.hostname:
-        raise RuntimeError("BMC-O endpoint must be an http:// host")
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise RuntimeError("BMC-O endpoint must use http:// or https://")
     if parsed.username is not None or parsed.password is not None:
         raise RuntimeError("Credentials in the BMC-O URL are not supported")
     host = parsed.hostname
-    port = parsed.port or 80
+    secure = parsed.scheme == "https"
+    port = parsed.port or (443 if secure else 80)
     if parsed.path not in ("", "/") or parsed.query or parsed.fragment:
         raise RuntimeError("BMC-O base URL must contain only scheme, host and port")
 
     body = json.dumps(payload, separators=(",", ":")).encode("utf-8") if payload is not None else b""
     host_header = f"[{host}]" if ":" in host else host
-    if port != 80:
+    if (secure and port != 443) or (not secure and port != 80):
         host_header += f":{port}"
     request = (
         f"{method} {path} HTTP/1.1\r\n"
         f"Host: {host_header}\r\n"
         "Accept: application/json\r\n"
         "Accept-Encoding: identity\r\n"
+        "ngrok-skip-browser-warning: true\r\n"
         "Connection: close\r\n"
     ).encode("ascii")
     if payload is not None:
@@ -53,9 +56,16 @@ def request_json(base_url, path, payload=None, timeout=10):
     request += b"\r\n" + body
 
     try:
-        with socket.create_connection((host, port), timeout=timeout) as sock:
-            sock.settimeout(timeout)
-            sock.sendall(request)
+        with socket.create_connection((host, port), timeout=timeout) as connection:
+            connection.settimeout(timeout)
+            if secure:
+                context = ssl.create_default_context()
+                sock = context.wrap_socket(connection, server_hostname=host)
+            else:
+                sock = connection
+            with sock:
+                sock.settimeout(timeout)
+                sock.sendall(request)
 
             received = bytearray()
             header_end = -1
@@ -137,7 +147,7 @@ def _worker(worker_id, base_url, capability, args, stop_event):
 
     print(
         f"[BMC-S:{worker_id}] Worker started; orchestrator={base_url}; "
-        "module=GetModule@1; destination=10.202.154.93:8080",
+        "module=GetModule@2; destination=BMC-O /api/v1/health via ngrok",
         flush=True,
     )
     poll_interval = args.interval
@@ -230,8 +240,7 @@ def _worker(worker_id, base_url, capability, args, stop_event):
 
 def main():
     parser = argparse.ArgumentParser(description="BMC-S task workers for the bounded GetModule test")
-    parser.add_argument("--orchestrator", default=DEFAULT_ORCHESTRATOR)
-    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--orchestrator", default=DEFAULT_ORCHESTRATOR, help="BMC-O base URL")
     parser.add_argument("--interval", type=float, default=3.0,
                         help="Initial polling interval in seconds (default: 3)")
     parser.add_argument("--max-interval", type=float, default=30.0,
@@ -242,12 +251,16 @@ def main():
     parser.add_argument("--server-id", default=f"bmc-s-{uuid.uuid4()}",
                         help="Base server identity; worker suffixes are added when --threads > 1")
     args = parser.parse_args()
-    if (not 1 <= args.port <= 65535 or args.interval <= 0
-            or args.max_interval < args.interval or args.timeout <= 0
-            or not 1 <= args.threads <= 32):
-        parser.error("port, intervals, timeout or threads is outside its valid range")
+    if (args.interval <= 0 or args.max_interval < args.interval
+            or args.timeout <= 0 or not 1 <= args.threads <= 32):
+        parser.error("intervals, timeout or threads is outside its valid range")
 
-    base_url = f"http://{args.orchestrator}:{args.port}"
+    base_url = args.orchestrator.rstrip("/")
+    parsed_endpoint = urlsplit(base_url)
+    if (parsed_endpoint.scheme not in ("http", "https") or not parsed_endpoint.hostname
+            or parsed_endpoint.path not in ("", "/") or parsed_endpoint.query or parsed_endpoint.fragment
+            or parsed_endpoint.username is not None or parsed_endpoint.password is not None):
+        parser.error("--orchestrator must be a base http(s) URL without credentials, path, query or fragment")
     source = CapabilitySource(Path(__file__).resolve().parent / "src" / "modules")
     source.load()
     capability = source.get(MODULE_IDENTIFICATION)
