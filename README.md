@@ -11,6 +11,10 @@ BMC es un proyecto de software modular con una arquitectura centralizada.
 - **CapabilitySource:** repositorio autoritativo de módulos, artefactos y contratos `ModuleContract`, con API HTTP, autenticación y roles. BMC-O administra; BMC-S consulta y descarga. Consulta [docs/capability-source.md](docs/capability-source.md).
 - **KnowledgeSource:** fuente persistente PostgreSQL del conocimiento de BMC. Solo BMC-O necesita conectarse; BMC-S no conoce ni utiliza directamente KnowledgeSource. Consulta [docs/knowledge-source.md](docs/knowledge-source.md).
 
+## Identidad
+
+BMC contempla identidad lógica UUIDv7 e identidad criptográfica Ed25519, incluyendo el uso previsto de firmas para tokens de autorización. La especificación y los aspectos pendientes se documentan en [docs/identity.md](docs/identity.md). Esta capacidad no forma parte del criterio de aceptación del MVP.
+
 ## Producto Mínimo Viable
 
 El escenario de aceptación, el alcance y las exclusiones del MVP están definidos en [docs/mvp.md](docs/mvp.md).
