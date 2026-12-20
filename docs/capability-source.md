@@ -2,9 +2,11 @@
 
 ## Responsabilidad
 
-CapabilitySource mantiene el catálogo autoritativo de capacidades de BMC. El catálogo se construye mediante importación dinámica de módulos Python ubicados en el directorio configurado. No se utilizan manifiestos JSON ni archivos laterales de metadatos.
+CapabilitySource es el repositorio autoritativo de módulos de un ecosistema BMC. Mantiene los artefactos de los módulos y el catálogo de sus capacidades, metadatos y contratos. Se ofrece como un servicio independiente con una API HTTP; puede desplegarse en el mismo dispositivo que BMC-O o en otro servidor.
 
-CapabilitySource descubre y valida contratos. No orquesta tareas ni ejecuta directamente las operaciones de los módulos.
+El BMC-O de cada ecosistema conoce la dirección, el puerto y las credenciales del CapabilitySource autoritativo. BMC-O tiene el rol de administrador; las instancias BMC-S tienen el rol de usuario. CapabilitySource autentica las solicitudes y aplica autorización según el rol.
+
+CapabilitySource administra el catálogo y distribuye artefactos solicitados por usuarios autorizados. No orquesta tareas ni ejecuta directamente las operaciones de los módulos.
 
 ## Contrato del módulo
 
@@ -115,3 +117,68 @@ results_valid = module.validate_results({"ok": True})
 - El descubrimiento importa módulos Python y ejecuta su código de nivel superior.
 - CapabilitySource mantiene el catálogo y valida contratos; no ejecuta operaciones de módulos.
 - No implementa cola, asignación, reclamación ni comunicación entre BMC-O y BMC-S.
+
+## Organización del repositorio
+
+El repositorio contiene una colección de módulos que cumplen el contrato canónico ModuleContract:
+
+```text
+CapabilitySource/
+  Modules/
+    ModuleX/
+    ModuleY/
+    ModuleZ/
+```
+
+Cada módulo publicado debe declarar su identificación estable, versión y contratos de parámetros y resultados mediante ModuleContract y DataValue. El artefacto descargable contiene la implementación del módulo; el catálogo expone la información necesaria para descubrirlo y comprobar su contrato.
+
+## API y operaciones
+
+La API de CapabilitySource puede implementarse mediante HTTP. La API separa las operaciones administrativas de las operaciones disponibles para usuarios.
+
+### Administrador
+
+El rol administrador corresponde a BMC-O y permite:
+
+- **Añadir módulo:** incorporar un módulo nuevo al repositorio.
+- **Eliminar módulo:** retirar un módulo del repositorio y del catálogo disponible.
+- **Actualizar módulo:** publicar una nueva versión del módulo existente.
+- **Habilitar módulo:** permitir que el módulo vuelva a estar disponible para consulta y descarga.
+- **Deshabilitar módulo:** impedir nuevas consultas/descargas del módulo sin confundir esta operación con su eliminación.
+
+### Usuario
+
+El rol usuario corresponde a BMC-S y permite:
+
+- **Descargar módulo:** obtener el artefacto de un módulo disponible.
+- **Consultar módulos:** enumerar los módulos disponibles en el catálogo.
+- **Consultar módulo:** consultar directamente los metadatos y el contrato de un módulo.
+
+Las operaciones de administración no están disponibles para el rol usuario. Las credenciales y los permisos se validan en CapabilitySource; no basta con ocultar operaciones en la interfaz cliente.
+
+## Versionado y disponibilidad
+
+- La identificación del módulo es estable e invariable.
+- La versión es numérica, positiva e incremental.
+- No pueden coexistir varias versiones publicadas de una misma identificación de módulo.
+- Al actualizar un módulo, la versión nueva debe ser superior a la versión vigente y pasa a ser la única versión disponible para esa identificación.
+- No hay rangos de compatibilidad ni retrocompatibilidad implícita: la compatibilidad requiere igualdad exacta de identificación y versión.
+- Un módulo deshabilitado permanece registrado, pero no está disponible para nuevas consultas operativas ni descargas.
+- Eliminar un módulo lo retira del repositorio/catálogo disponible; no equivale a deshabilitarlo.
+
+## Despliegue y autoridad
+
+CapabilitySource puede desplegarse:
+
+1. En el mismo dispositivo servidor que BMC-O, como servicio independiente.
+2. En un dispositivo servidor distinto, accesible desde BMC-O y BMC-S mediante la red.
+
+En ambos casos existe una única fuente autoritativa configurada para cada ecosistema BMC. La configuración de BMC-O debe identificar explícitamente el host o dirección, puerto y credenciales de acceso de esa fuente. BMC-S utiliza credenciales de usuario para consultar, enumerar y descargar módulos.
+
+El servicio puede compartir infraestructura física con BMC-O, pero conserva su propio límite funcional, API, autenticación y ciclo de vida. La co-ubicación no significa que CapabilitySource forme parte del proceso de BMC-O.
+
+## Implementación actual y objetivo arquitectónico
+
+La implementación local existente en src/capability_source.py descubre módulos Python mediante importlib desde un directorio configurado y valida ModuleContract/DataValue. Este mecanismo es el cargador local de capacidades; todavía no implementa el servicio HTTP remoto, el repositorio de artefactos, las credenciales/roles ni las operaciones administrativas y de usuario descritas en este documento.
+
+La evolución deberá conservar el contrato ModuleContract y la validación DataValue, integrando el cargador local con el servicio de repositorio. La importación dinámica ejecuta código: los artefactos descargados deben tratarse como software instalado explícitamente y de confianza, no como código que deba ejecutarse automáticamente por el mero hecho de consultarlo o descargarlo.
