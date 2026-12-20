@@ -365,7 +365,7 @@ La definición detallada del dominio persistente y del estado de implementación
 
 ## 15. Flujos de interacción y capacidades
 
-Los siguientes diagramas expresan las relaciones funcionales entre los componentes de BMC. Son vistas lógicas de la arquitectura; no representan endpoints, protocolos, cardinalidades obligatorias ni un estado de implementación concreto.
+Los siguientes diagramas expresan las relaciones funcionales entre los componentes de BMC. Son vistas lógicas de la arquitectura; no representan endpoints concretos, cardinalidades obligatorias ni un estado de implementación concreto. La API de CapabilitySource puede implementarse mediante HTTP.
 
 ### 15.1 Flujo extremo a extremo: consumidor, campañas, tareas y servidores
 
@@ -399,21 +399,35 @@ La cantidad de instancias BMC-S del diagrama es ilustrativa, no un límite del s
 
 ### 15.2 Distribución de capacidades: CapabilitySource
 
-CapabilitySource es la fuente común del catálogo de módulos, capacidades y contratos. Tanto BMC-O como BMC-S consultan ese catálogo: BMC-O lo utiliza para conocer y validar las capacidades que puede ofrecer, mientras que BMC-S lo utiliza para conocer los módulos disponibles localmente y sus contratos de ejecución.
+CapabilitySource es el repositorio autoritativo de módulos, artefactos, capacidades y contratos de un ecosistema. BMC-O y BMC-S se conectan a la dirección, puerto y servicio configurados para esa fuente: BMC-O utiliza credenciales de administrador y BMC-S credenciales de usuario. BMC-O administra el repositorio; BMC-S consulta el catálogo y descarga los módulos que necesita.
 
 ```mermaid
 flowchart TB
-    CS[CapabilitySource<br/>Catálogo de capacidades]
-    O[BMC-O<br/>Orquestador]
-    S[BMC-S<br/>Servidor]
+    CS[CapabilitySource<br/>Repositorio y API HTTP]
+    O[BMC-O<br/>Administrador]
+    S[BMC-S<br/>Usuario]
 
-    CS -->|metadatos y contratos| O
-    CS -->|metadatos y contratos| S
+    O -->|administra catálogo y módulos| CS
+    S -->|consulta y descarga módulos| CS
     O <-->|comunicación operativa| S
 ```
 
-La relación con CapabilitySource es de consulta del catálogo por ambos componentes. La comunicación operativa entre BMC-O y BMC-S es independiente de esa fuente: CapabilitySource no asigna ni reclama tareas, no transmite órdenes y no ejecuta módulos.
+La relación con CapabilitySource comprende administración por BMC-O y consulta/descarga por BMC-S. La comunicación operativa entre BMC-O y BMC-S es independiente de esa fuente: CapabilitySource no asigna ni reclama tareas, no transmite órdenes y no ejecuta módulos. CapabilitySource puede residir en el mismo dispositivo que BMC-O o en otro servidor. Su definición, operaciones, roles y versionado se especifican en [capability-source.md](capability-source.md).
 
 La compatibilidad de una tarea requiere que la identificación y la versión del módulo requerido coincidan exactamente con las disponibles en BMC-S. La definición del catálogo y del mecanismo de descubrimiento dinámico se encuentra en [capability-source.md](capability-source.md).
 
 Estos diagramas describen el modelo arquitectónico. No implican que la persistencia de campañas y tareas en KnowledgeSource, ni todos los intercambios representados, estén implementados actualmente.
+
+## 16. Ecosistemas BMC independientes
+
+BMC admite múltiples ecosistemas independientes. Cada despliegue de BMC-O y sus instancias BMC-S pertenece a un ecosistema concreto. La existencia de un Orchestrator y sus servidores bajo la administración de una persona u organización no establece relación, confianza, comunicación ni intercambio de recursos con el ecosistema de otra persona u organización.
+
+Por ejemplo, el ecosistema administrado por Daniel —su BMC-O y sus mil instancias BMC-S— es independiente del ecosistema administrado por Pablo. No existe una red BMC global ni una autoridad compartida implícita entre despliegues.
+
+El responsable de cada ecosistema administra y distribuye a sus servidores el software y los recursos necesarios para su operación: BMC-S, módulos, datos, archivos y paquetes de configuración, incluyendo los correspondientes a BMC-O y a su CapabilitySource. La instalación, actualización y configuración de esos recursos corresponde al operador responsable del ecosistema.
+
+## 17. Relación de BMC-S con las fuentes de conocimiento y capacidades
+
+BMC-S no necesita conectarse a KnowledgeSource ni conocer su dirección, puerto o credenciales. La relación con KnowledgeSource corresponde exclusivamente a BMC-O, que consulta y mantiene el conocimiento persistente del ecosistema.
+
+CapabilitySource es independiente de KnowledgeSource. BMC-O y BMC-S conocen la fuente de capacidades autoritativa de su propio ecosistema: BMC-O utiliza credenciales de administrador y BMC-S credenciales de usuario. La consulta o descarga de módulos desde CapabilitySource no implica acceso de BMC-S a KnowledgeSource.
