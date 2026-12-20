@@ -13,34 +13,34 @@ Este documento establece la dirección arquitectónica y los contratos de compos
 
 BMC adoptará en gran medida la arquitectura y composición de Atlas, desarrollado en T-Shell. La referencia se utiliza por su enfoque de aplicaciones operadas como servicios, con interacción local y remota a través de interfaces híbridas y modos de operación automáticos o manuales.
 
-La composición conceptual de cada aplicación se organiza en cuatro áreas:
+La composición conceptual de cada aplicación se organiza en cuatro áreas, siguiendo la estructura de Atlas:
 
-1. **Núcleo de aplicación (Application Core).**
-2. **Plataforma de interfaces (Interface Platform).**
-3. **Plataforma de servicios (Services Platform).**
-4. **Sistema de API y consumidores externos (API and External Consumers).**
+1. **Núcleo (Core):** fundamento de ejecución y composición.
+2. **Interfaces (Interfaces):** adaptadores externos y autónomos de interacción.
+3. **Servicios (Services):** capacidades funcionales e infraestructura de la aplicación.
+4. **Aplicación (Application):** composición concreta que integra el núcleo y los servicios, y expone la API de aplicación.
 
-Estas áreas son límites de responsabilidad y composición. No obligan a que cada una sea un proceso independiente.
+Estas áreas son límites arquitectónicos y de responsabilidad; no implican que todas deban ejecutarse en un único proceso. En particular, las interfaces son procesos o consumidores externos: no forman parte de la composición operativa del núcleo ni se inician como servicios internos de la aplicación.
 
 ### 2.1 Núcleo de aplicación
 
-El núcleo constituye el punto de composición de la aplicación. Es responsable de integrar las plataformas, resolver dependencias y mantener el contexto de ejecución.
+El núcleo proporciona la infraestructura composicional y el entorno de ejecución común. Integra los mecanismos fundamentales de la aplicación, resuelve dependencias y mantiene el contexto de ejecución.
 
-El núcleo no debe absorber la implementación funcional de cada interfaz o servicio. Debe proporcionar el entorno común en el que esos componentes se registran, inicializan y operan.
+Su responsabilidad incluye la plataforma de servicios y los mecanismos de ciclo de vida del proceso. No absorbe la lógica funcional de los servicios ni implementa interfaces de usuario. La composición concreta de BMC-O se construye sobre este núcleo.
 
 ### 2.2 Plataforma de interfaces
 
-La plataforma de interfaces administra las interfaces disponibles en la aplicación y su ciclo de vida dentro de la instancia.
+Las interfaces son componentes externos y autónomos respecto de la instancia operativa de BMC-O. Se seleccionan y ejecutan de forma independiente mediante parámetros del ejecutable, siguiendo el modelo standalone de Atlas.
 
-Una interfaz es un consumidor de la API de aplicación correspondiente. Esto se aplica a CLI, WebGUI, ExecutionParametersInterface y cualquier otra interfaz que se incorpore. Las interfaces no deben invocar directamente los servicios funcionales ni implementar por su cuenta reglas de negocio: toda interacción con las capacidades de la aplicación se realiza mediante su API.
+Cada interfaz es un consumidor de la API de aplicación correspondiente. CLI, Web y cualquier interfaz futura no se incorporan a la composición interna de servicios ni acceden directamente a ellos. Adaptan el contrato de la API a su modalidad de interacción, sin duplicar reglas de negocio ni establecer rutas de acceso paralelas.
 
-La plataforma debe permitir que las interfaces se desarrollen y evolucionen de forma independiente. Cada interfaz puede adaptar el contrato de la API a su modalidad de interacción, sin duplicar la lógica funcional ni establecer una ruta de acceso paralela a los servicios.
+La ejecución de una interfaz no debe iniciar una segunda instancia operativa de BMC-O. Debe conectarse a la API de una instalación que ya esté en modo --operate. La interfaz puede tener su propio proceso y ciclo de vida, independiente del proceso que mantiene la aplicación y su API.
 
 ### 2.3 Plataforma de servicios
 
-La plataforma de servicios integra los componentes funcionales de la aplicación. Administra su composición, dependencias, inicialización, arranque y detención.
+La plataforma de servicios integra los servicios funcionales y de infraestructura que pertenecen a la aplicación. Administra su composición, dependencias, inicialización, arranque y detención mediante el contrato de ciclo de vida de proceso del núcleo.
 
-Los servicios deben mantener separadas sus responsabilidades funcionales de las representaciones de interfaz y de los mecanismos de exposición HTTP.
+Los servicios mantienen separadas sus responsabilidades funcionales de las representaciones de interfaz. Los mecanismos HTTP de la API se alojan en la capa de aplicación y no convierten al ASGIServer en propietario de la lógica funcional.
 
 ### 2.4 API de aplicación y consumidores
 
@@ -48,13 +48,13 @@ Cada aplicación, BMC-O y BMC-S, dispondrá de su propia **API de aplicación (A
 
 La API de aplicación actúa como fachada de acceso a los servicios. Recibe solicitudes, valida los contratos y delega la operación en los servicios correspondientes. No duplica la lógica funcional ni sustituye a la plataforma de servicios.
 
-Son consumidores de la API de aplicación:
+La API de aplicación es la superficie programática oficial para consumidores locales o remotos autorizados. Entre sus consumidores se encuentran:
 
-- Las interfaces propias de la aplicación, incluidas CLI, WebGUI y ExecutionParametersInterface.
-- Otros componentes internos que necesiten interactuar con capacidades de la aplicación.
+- Las interfaces externas seleccionables, como CLI y Web.
 - Aplicaciones, herramientas y clientes externos autorizados.
+- Componentes internos que, por diseño, deban consumir la API en lugar de invocar directamente otros servicios.
 
-No se deben habilitar rutas alternativas desde las interfaces hacia los servicios funcionales. La API de aplicación es el límite común de interacción, independientemente de que el consumidor sea local o remoto.
+Las interfaces externas se comunican con la API mediante sus clientes/adaptadores. No se habilitan rutas alternativas hacia los servicios funcionales.
 
 ### 2.5 ASGIServer
 
@@ -70,19 +70,19 @@ La disponibilidad de una API no implica que deba exponerse públicamente. La dir
 
 ### 3.1 Orientación operativa
 
-BMC-O está orientado a operar como aplicación de infraestructura en servidores. Su experiencia principal será gráfica, mediante WebGUI.
+BMC-O está orientado a operar como aplicación de infraestructura en servidores. Su interfaz principal será Web, ejecutada externamente y consumiendo la API de BMC-O.
 
-La WebGUI podrá exponerse a través de Internet cuando el despliegue lo requiera. En ese caso, el acceso deberá estar protegido por los mecanismos de autenticación, autorización y controles de acceso que correspondan al entorno. La exposición pública no se considera un requisito por defecto ni sustituye el endurecimiento del servidor.
+La interfaz Web podrá exponerse a través de Internet cuando el despliegue lo requiera. En ese caso, el acceso deberá estar protegido por los mecanismos de autenticación, autorización y controles de acceso que correspondan al entorno. La exposición pública no se considera un requisito por defecto ni sustituye el endurecimiento del servidor.
 
 ### 3.2 Interfaces
 
 | Interfaz | Responsabilidad |
 |---|---|
-| CLI | Entrada local de comandos básicos y selección de modos de ejecución. |
-| WebGUI | Experiencia gráfica principal para administración y operación. |
-| ExecutionParametersInterface | Interpreta los parámetros de ejecución del proceso y determina el modo solicitado. |
+| CLI | Interfaz externa de terminal; consume la API de BMC-O. |
+| Web | Interfaz gráfica externa principal; consume la API de BMC-O. |
+| ExecutionParametersInterface | Interpreta los parámetros del ejecutable y selecciona el modo o interfaz solicitado. |
 
-La CLI de BMC-O se limita a las operaciones básicas de arranque, ayuda y selección de interfaz. No constituye una interfaz alternativa para replicar todas las funciones de la WebGUI.
+La CLI no replica las funciones administrativas de Web. Las operaciones de administración se realizan mediante la API, principalmente a través de la interfaz Web.
 
 ## 4. BMC-S — BMC Server
 
@@ -104,7 +104,7 @@ La WebGUI local opcional no cambia la orientación principal de BMC-S ni implica
 
 ## 5. Parámetros de ejecución
 
-BMC-O y BMC-S compartirán un contrato reducido de parámetros de ejecución. El contrato se limita a operaciones básicas del ciclo de vida y selección de interfaces.
+BMC-O expone un contrato reducido de parámetros de ejecución que separa el ciclo de vida del software de la selección de interfaces externas. La estructura de parámetros podrá compartirse con BMC-S cuando corresponda, sin imponerle interfaces que no estén implementadas en esa aplicación.
 
 | Parámetro | Propósito |
 |---|---|
@@ -112,7 +112,7 @@ BMC-O y BMC-S compartirán un contrato reducido de parámetros de ejecución. El
 | `--deploy` | Desplegar los recursos de software de la aplicación. |
 | `--operate` | Operar una instalación existente. |
 | `--retract` | Replegar los recursos de software desplegados. |
-| `--interface-<name>` | Seleccionar una interfaz registrada por nombre. |
+| `--interface-<name>` | Ejecutar de forma standalone una interfaz externa registrada por nombre. |
 
 ### 5.1 ExecutionParametersInterface
 
@@ -124,11 +124,13 @@ No debe contener la implementación funcional de `deploy`, `operate` o `retract`
 
 - `--help` muestra la ayuda y finaliza sin iniciar una instancia operativa.
 - `--deploy`, `--operate` y `--retract` son modos distintos y mutuamente excluyentes.
-- `--interface-<name>` selecciona una interfaz existente y registrada; no instala ni crea interfaces.
-- Un nombre de interfaz desconocido debe producir un error explícito.
+- `--interface-<name>` ejecuta una interfaz externa existente y registrada en modo standalone; no instala ni crea interfaces.
+- Las interfaces seleccionables no se inician como parte de `--operate` ni se incorporan a la plataforma de servicios.
+- Una interfaz desconocida o no disponible debe producir un error explícito.
+- Una interfaz no debe iniciar ni detener la instancia operativa de BMC-O. Consume su API y mantiene su propio ciclo de vida.
 - La selección de una interfaz no debe confundirse con el despliegue del software.
-- La semántica exacta de cada operación debe ser uniforme entre BMC-O y BMC-S, aunque los recursos que cada aplicación despliegue sean distintos.
-- La ayuda debe reflejar únicamente los parámetros e interfaces realmente disponibles en la versión ejecutada.
+- `--help` muestra las operaciones y los nombres de interfaces realmente disponibles en la versión ejecutada.
+- Los parámetros de ciclo de vida son mutuamente excluyentes entre sí. La selección de interfaz es un modo standalone y no se combina con `--deploy`, `--operate` ni `--retract`.
 
 Ejemplos de invocación:
 
@@ -138,17 +140,17 @@ Ejemplos de invocación:
 ./bmc-o.py --operate
 ./bmc-o.py --retract
 ./bmc-o.py --interface-cli
-./bmc-o.py --interface-webgui
+./bmc-o.py --interface-web
 
-./bmc-s --help
-./bmc-s --deploy
-./bmc-s --operate
-./bmc-s --retract
-./bmc-s --interface-cli
-./bmc-s --interface-webgui
+./bmc-s.py --help
+./bmc-s.py --deploy
+./bmc-s.py --operate
+./bmc-s.py --retract
+./bmc-s.py --interface-cli
+./bmc-s.py --interface-web
 ```
 
-Los ejemplos muestran el contrato objetivo. La disponibilidad efectiva de cada interfaz depende de que esté implementada, registrada y habilitada en el despliegue correspondiente.
+Los ejemplos muestran el contrato objetivo. Para BMC-O, `cli` y `web` son los nombres canónicos de interfaz. La disponibilidad efectiva depende de que la interfaz esté implementada y registrada. La interfaz se ejecuta como consumidor externo de una instancia operativa; no se despliega ni se instala mediante el parámetro de selección.
 
 ## 6. Separación de ciclos de vida
 
@@ -177,6 +179,8 @@ Representa el estado de una instancia concreta de la aplicación: su identidad, 
 La instancia debe poder distinguirse de la definición del software y del proceso que la ejecuta.
 
 ### 6.5 Ciclo de vida operativo de BMC-O
+
+La experiencia de administración de BMC-O seguirá el contrato de ciclo de vida de Atlas, de T-Shell. El operador interactúa con un único ejecutable y tres operaciones explícitas para instalar, operar y retirar la aplicación. Las interfaces se invocan por separado mediante parámetros standalone y no forman parte de estas operaciones:
 
 La experiencia de administración de BMC-O seguirá el contrato de ciclo de vida de Atlas, de T-Shell. El operador interactúa con un único ejecutable y tres operaciones explícitas:
 
@@ -288,37 +292,49 @@ bmc-X/
  bmc-x.py                 <- Entrypoint
  launcher.py              <- Launcher
  src/
-   app.py
-   interfaces/
+   core/                  <- Núcleo composicional y runtime
+   interfaces/            <- Interfaces externas standalone
      cli.py
-     webgui.py
-     execution_parameters.py
+     web.py
      api_client.py
-   services/
+   services/              <- Servicios de aplicación
      application/
        instance/
        storage/
        ...
      bmcx/
        ...
+   app.py                 <- Composición concreta de la aplicación
 ```
 
 La notación `bmc-X` y `bmc-x.py` representa la aplicación concreta: `bmc-o/` con `bmc-o.py` para BMC-O, y `bmc-s/` con `bmc-s.py` para BMC-S.
+
+### 10.0 Organización arquitectónica: Core, Interfaces, Services y Application
+
+La estructura interna sigue la composición de Atlas y separa explícitamente cuatro áreas:
+
+- **Core (`src/core/`):** mecanismos composicionales y de runtime. Proporciona el entorno de ejecución, la plataforma de servicios y los mecanismos comunes de ciclo de vida de proceso.
+- **Interfaces (`src/interfaces/`):** implementaciones externas y autónomas de interacción. Se ejecutan bajo demanda y consumen la API de aplicación mediante `api_client.py`.
+- **Services (`src/services/`):** servicios funcionales y de infraestructura que pertenecen a la instancia BMC-O y son administrados por la plataforma de servicios del núcleo.
+- **Application (`src/app.py`):** composición específica de BMC-O. Integra Core y Services, configura la API de aplicación y el ASGIServer.
+
+Las interfaces son hermanas arquitectónicas de la aplicación, no dependencias que deban iniciarse dentro de ella. El ejecutable y el launcher permiten seleccionar una interfaz standalone, mientras que los modos de ciclo de vida componen la aplicación propiamente dicha.
 
 ### 10.1 Punto de entrada y composición
 
 - **Entrypoint (`bmc-x.py`):** punto de entrada ejecutable. Mantiene una responsabilidad reducida y transfiere el control al launcher.
 - **Launcher (`launcher.py`):** coordina el modo de ejecución solicitado y el inicio de la composición de la aplicación.
-- **Application (`src/app.py`):** declara la composición concreta, integrando el núcleo, las interfaces y los servicios correspondientes.
+- **Application (`src/app.py`):** declara la composición concreta, integrando el núcleo y los servicios de BMC-O, y exponiendo la API de aplicación. Las interfaces externas no forman parte de esta composición.
 
 ### 10.2 Interfaces
 
-El paquete `src/interfaces/` agrupa los adaptadores de interacción previstos:
+El directorio `src/interfaces/` contiene implementaciones de interfaces autónomas, no servicios que se inicien dentro de la instancia operativa. Para BMC-O contempla:
 
-- `cli.py`: interfaz de línea de comandos.
-- `webgui.py`: interfaz gráfica web, cuando esté disponible.
-- `execution_parameters.py`: interpretación y validación de parámetros de ejecución.
-- `api_client.py`: cliente utilizado por las interfaces y otros consumidores para invocar la API de aplicación. Las interfaces consumen la API mediante este adaptador y no acceden directamente a los servicios funcionales.
+- `cli.py`: interfaz de terminal seleccionada mediante `--interface-cli`.
+- `web.py`: interfaz gráfica seleccionada mediante `--interface-web`.
+- `api_client.py`: cliente que invoca la API de aplicación. CLI y Web utilizan este adaptador y no acceden directamente a los servicios funcionales.
+
+La interpretación de parámetros del ejecutable pertenece al límite de entrada/launcher (`ExecutionParametersInterface`), no a una interfaz de usuario. La selección de una interfaz externa debe instanciar y ejecutar únicamente esa interfaz, sin construir ni iniciar la aplicación BMC-O. La interfaz Web puede disponer de su propio servidor de presentación, pero ese servidor es externo a la instancia BMC-O y consume su API.
 
 La presencia de un módulo en el esquema no implica que deba estar implementado o habilitado en ambas aplicaciones.
 
