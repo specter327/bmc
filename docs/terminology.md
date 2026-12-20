@@ -66,6 +66,10 @@ En la práctica, se materializa como un servicio HTTP con una base de datos NoSQ
 
 Es la fuente de verdad de los módulos para el orquestador y sus servidores. Únicamente el orquestador la administra y controla; el orquestador y los servidores autorizados pueden acceder a ella conforme a sus respectivos permisos.
 
+### Identidad
+
+Modelo de identificación de entidades de BMC compuesto por una **identidad lógica UUIDv7** y una **identidad criptográfica Ed25519**. La identidad lógica identifica a la entidad; la identidad criptográfica permite demostrar el control de una clave privada y verificar firmas. La identidad, por sí sola, no concede autorización ni pertenencia a un ecosistema.
+
 ### Ecosistema BMC
 
 Dominio lógico que comprende el conjunto de:
