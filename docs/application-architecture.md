@@ -345,3 +345,20 @@ El despliegue en VPS, la incorporación de colaboradores y la ejecución de tare
 Este documento registra la dirección arquitectónica acordada. No declara implementadas las plataformas de interfaces, los ciclos de vida, la WebGUI, SCIC-Framework ni SCIC-CLI dentro de BMC.
 
 La implementación deberá mantener la matriz de compatibilidad definida en [compatibility.md](compatibility.md) y documentar las diferencias entre el objetivo arquitectónico y las capacidades realmente operativas.
+
+## 14. Persistencia del conocimiento operativo
+
+BMC-O puede mantener en memoria los datos necesarios durante la ejecución, pero esa memoria es temporal y no constituye el almacenamiento duradero del sistema.
+
+**KnowledgeSource será la fuente persistente del conocimiento operativo de BMC.** Además de los perfiles de entidades y los eventos de auditoría, deberá conservar los registros de tareas y campañas, incluidas las tareas pendientes y finalizadas, sus definiciones, relaciones, parámetros, progreso y resultados.
+
+La separación de responsabilidades será:
+
+- **BMC-O:** responsable de la lógica de orquestación y de coordinar las operaciones sobre tareas y campañas.
+- **KnowledgeSource:** responsable de persistir y recuperar el conocimiento y los registros operativos que BMC-O administra.
+- **Memoria de BMC-O:** espacio temporal de ejecución para datos cargados, cachés y estructuras de trabajo; no sustituye a KnowledgeSource como almacenamiento duradero.
+- **CapabilitySource:** catálogo independiente de módulos, capacidades y contratos disponibles; no es el almacén de tareas ni de campañas.
+
+Actualmente, el almacenamiento operativo de tareas en BMC-O es en memoria. La ampliación de KnowledgeSource para persistir tareas y campañas, así como su integración con BMC-O, está pendiente. Por tanto, esta sección define el objetivo arquitectónico y no afirma que la persistencia de tareas y campañas ya esté implementada.
+
+La definición detallada del dominio persistente y del estado de implementación se mantiene en [knowledge-source.md](knowledge-source.md).
