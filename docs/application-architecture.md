@@ -276,6 +276,25 @@ El paquete `src/services/` separa los servicios por dominio:
 
 Los subdirectorios son ilustrativos. Cada aplicación incorporará los servicios que correspondan a sus responsabilidades, conservando la separación entre servicios comunes de aplicación y servicios específicos del componente.
 
+### 10.4 Paquetes de módulos
+
+Los módulos funcionales se organizan como paquetes Python bajo `src/modules/`. Cada módulo tiene un directorio propio; su `__init__.py` constituye la interfaz pública y declara la implementación que cumple el contrato canónico `ModuleContract` y sus metadatos `CAPABILITY`.
+
+```text
+src/
+  modules/
+    get/
+      __init__.py  # Interfaz pública del módulo Get
+      ...
+    another_module/
+      __init__.py
+      ...
+```
+
+Los archivos auxiliares permanecen dentro del paquete correspondiente. CapabilitySource descubre las declaraciones mediante importación dinámica y construye sus registros descriptivos. El paquete es la unidad funcional ejecutable; `CapabilityModule` es el registro de metadatos derivado de su declaración, no una implementación alternativa.
+
+La importación dinámica ejecuta código Python. Por ello, el repositorio local de módulos debe contener únicamente paquetes de confianza instalados y controlados por el operador.
+
 ## 11. Herencia arquitectónica
 
 La arquitectura de BMC toma como referencia dos niveles de T-Shell, con responsabilidades diferenciadas.
