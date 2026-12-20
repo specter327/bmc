@@ -463,7 +463,7 @@ La WebGUI de BMC-O será la interfaz gráfica principal para observar el estado 
 - **Tareas en ejecución:** tareas que han sido reclamadas y se encuentran en proceso por una instancia BMC-S.
 - **Tareas finalizadas:** tareas cuya ejecución ha sido reportada como finalizada.
 
-La condición de servidor registrado no equivale a disponibilidad. Un servidor puede permanecer registrado aunque no mantenga una sesión activa; la disponibilidad representa su condición de conexión operativa en ese momento. Los criterios técnicos para establecer, renovar y cerrar una sesión se definirán en el contrato correspondiente y no quedan fijados por esta especificación.
+La condición de servidor registrado no equivale a disponibilidad. En la implementación inicial, BMC-O registra la identidad que se presenta en cada solicitud de reclamación de tareas. Esa solicitud también renueva la actividad observada del servidor. La sesión se considera activa si la última presentación ocurrió dentro de los últimos 45 segundos; después de ese umbral el servidor permanece registrado, pero se muestra como no disponible. Este registro es temporal y reside en memoria de BMC-O.
 
 La WebGUI presenta información obtenida mediante la API administrativa. No consulta directamente las estructuras internas de BMC-O, no accede directamente a KnowledgeSource y no implementa lógica de orquestación.
 
@@ -475,9 +475,9 @@ Se contempla que la propia instancia de BMC-O genere un token durante el inicio 
 
 El token constituye un mecanismo de autorización para el acceso local a la API administrativa; no representa una identidad lógica permanente de BMC-O, no sustituye la identidad criptográfica prevista para el ecosistema y no debe tratarse como una credencial persistente.
 
-El procedimiento de generación, almacenamiento en memoria, entrega al consumidor WebGUI, transporte local, renovación y revocación del token queda pendiente de especificación. En particular, su disponibilidad para el proceso WebGUI deberá resolverse sin convertirlo en una credencial pública ni exponerlo al navegador cliente.
+La implementación inicial genera el token al arrancar BMC-O y lo guarda en un archivo temporal dentro de un directorio privado del usuario (permisos de directorio `0700` y archivo `0600`). El servidor WebGUI, ejecutado bajo el mismo usuario local, lee ese archivo en el backend y presenta el token exclusivamente en la solicitud servidor-a-servidor. El navegador no recibe el token. BMC-O elimina el archivo al detenerse normalmente. La solución es deliberadamente local y provisional; no constituye un gestor general de secretos ni cubre terminaciones abruptas del proceso.
 
-La API administrativa deberá limitar su escucha y acceso al ámbito local previsto para esta integración. Su exposición en interfaces de red públicas no forma parte de este diseño.
+La ruta `GET /api/v1/admin/overview` exige el token Bearer y además rechaza conexiones cuyo origen no sea loopback. Aunque el servidor HTTP operativo de BMC-O escuche en `0.0.0.0:12221` para atender BMC-S, la ruta administrativa no admite acceso remoto. El servidor WebGUI se inicia por defecto en `127.0.0.1:12222` y solo acepta direcciones loopback; no se habilita exposición pública de la interfaz.
 
 ### 18.3 Separación de servidores y procesos
 
@@ -514,4 +514,4 @@ Este esquema expresa límites de responsabilidad. No prescribe todavía una tecn
 
 ### 18.5 Estado de implementación
 
-Esta sección fija el objetivo arquitectónico de la WebGUI administrativa de BMC-O. No afirma que la API administrativa local, el token efímero, el servidor WebGUI independiente, las vistas de servidores o las vistas de tareas estén implementados actualmente.
+La primera implementación funcional está disponible en `bmc_o.py` y `webgui.py`. Incluye el endpoint administrativo local, token efímero, servidor WebGUI independiente en otro puerto, actualización automática del panel cada tres segundos y vistas de servidores y tareas. La información se mantiene en memoria: no se integra todavía con KnowledgeSource. El registro de servidores se basa en la identidad declarada en las solicitudes de reclamación y no constituye autenticación criptográfica de BMC-S.
