@@ -2,7 +2,7 @@
 
 ## Responsabilidad
 
-`KnowledgeSource` es el adaptador de persistencia PostgreSQL de BMC. La base de datos configurada es la fuente autoritativa de los registros que este componente almacena. El componente no reemplaza a `CapabilitySource`: este último sigue descubriendo contratos mediante análisis estático del código.
+`KnowledgeSource` es el adaptador de persistencia PostgreSQL de BMC. La base de datos configurada es la fuente autoritativa de los registros que este componente almacena. El componente no reemplaza a `CapabilitySource`: este último descubre capacidades y contratos mediante importación dinámica de módulos Python.
 
 La implementación actual se limita a:
 
@@ -72,9 +72,9 @@ Cada operación abre una conexión independiente. Las consultas usan parámetros
 
 ## Separación de componentes
 
-- **BMC-O / BMC-S:** no reciben aquí mecanismos nuevos de comunicación ni coordinación.
-- **CapabilitySource:** conserva su responsabilidad de catálogo de capacidades basado en código.
+- **CapabilitySource:** mantiene el catálogo autoritativo de capacidades y contratos a partir de módulos Python instalados y cargados dinámicamente. No ejecuta directamente las operaciones de los módulos ni administra tareas.
 - **KnowledgeSource:** almacena exclusivamente los perfiles y eventos que le entrega explícitamente el código llamador.
+- **BMC-O / BMC-S:** su integración con estas fuentes debe realizarse mediante los servicios y contratos propios de cada aplicación; la existencia de las fuentes no implica que ya estén conectadas al flujo operativo.
 
 ## Privacidad y operación
 
