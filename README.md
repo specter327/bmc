@@ -8,8 +8,8 @@ BMC es un proyecto de software modular con una arquitectura centralizada.
 
 - **BMC-O (Orchestrator):** componente de orquestación.
 - **BMC-S (Server):** componente servidor.
-- **CapabilitySource:** catálogo autoritativo que descubre metadatos y contratos mediante importación dinámica de módulos Python, utilizando la clase base canónica `ModuleContract`. Consulta [docs/capability-source.md](docs/capability-source.md).
-- **KnowledgeSource:** adaptador PostgreSQL para persistencia explícita de perfiles de entidades y auditoría. Consulta [docs/knowledge-source.md](docs/knowledge-source.md).
+- **CapabilitySource:** repositorio autoritativo de módulos, artefactos y contratos `ModuleContract`, con API HTTP, autenticación y roles. BMC-O administra; BMC-S consulta y descarga. Consulta [docs/capability-source.md](docs/capability-source.md).
+- **KnowledgeSource:** fuente persistente PostgreSQL del conocimiento de BMC. Solo BMC-O necesita conectarse; BMC-S no conoce ni utiliza directamente KnowledgeSource. Consulta [docs/knowledge-source.md](docs/knowledge-source.md).
 
 ## Producto Mínimo Viable
 
@@ -42,3 +42,7 @@ python -m pip install -r requirements.txt
 Configurar las variables `BMC_KNOWLEDGE_DB_HOST`, `BMC_KNOWLEDGE_DB_PORT`, `BMC_KNOWLEDGE_DB_USER`, `BMC_KNOWLEDGE_DB_NAME` y `BMC_KNOWLEDGE_DB_PASSWORD`. La conexión requiere TLS con validación de certificado. La contraseña debe inyectarse desde un gestor de secretos; no debe guardarse en el repositorio.
 
 KnowledgeSource solo persiste perfiles y eventos que el llamador le entrega expresamente. No recolecta ni transmite datos automáticamente y no gestiona tareas. Detalles: [docs/knowledge-source.md](docs/knowledge-source.md).
+
+## Ecosistemas independientes
+
+Pueden existir múltiples ecosistemas BMC independientes. Cada operador administra su propio BMC-O, CapabilitySource y conjunto de instancias BMC-S, y distribuye a sus servidores el software, módulos, datos, archivos y paquetes de configuración necesarios. Un ecosistema no tiene relación ni confianza implícita con los demás. Consulta [docs/application-architecture.md](docs/application-architecture.md).
