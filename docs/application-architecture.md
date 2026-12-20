@@ -450,3 +450,68 @@ El responsable de cada ecosistema administra y distribuye a sus servidores el so
 BMC-S no necesita conectarse a KnowledgeSource ni conocer su dirección, puerto o credenciales. La relación con KnowledgeSource corresponde exclusivamente a BMC-O, que consulta y mantiene el conocimiento persistente del ecosistema.
 
 CapabilitySource es independiente de KnowledgeSource. BMC-O y BMC-S conocen la fuente de capacidades autoritativa de su propio ecosistema: BMC-O utiliza credenciales de administrador y BMC-S credenciales de usuario. La consulta o descarga de módulos desde CapabilitySource no implica acceso de BMC-S a KnowledgeSource.
+
+## 18. BMC-O — WebGUI administrativa
+
+### 18.1 Objetivo y alcance
+
+La WebGUI de BMC-O será la interfaz gráfica principal para observar el estado operativo del ecosistema y administrar la instancia. Su primera superficie de consulta deberá permitir conocer:
+
+- **Servidores registrados:** instancias BMC-S que se hayan presentado ante BMC-O y estén registradas por la instancia.
+- **Servidores disponibles:** servidores registrados que mantienen una sesión activa con BMC-O.
+- **Tareas pendientes:** tareas registradas que todavía no han sido reclamadas para ejecución.
+- **Tareas en ejecución:** tareas que han sido reclamadas y se encuentran en proceso por una instancia BMC-S.
+- **Tareas finalizadas:** tareas cuya ejecución ha sido reportada como finalizada.
+
+La condición de servidor registrado no equivale a disponibilidad. Un servidor puede permanecer registrado aunque no mantenga una sesión activa; la disponibilidad representa su condición de conexión operativa en ese momento. Los criterios técnicos para establecer, renovar y cerrar una sesión se definirán en el contrato correspondiente y no quedan fijados por esta especificación.
+
+La WebGUI presenta información obtenida mediante la API administrativa. No consulta directamente las estructuras internas de BMC-O, no accede directamente a KnowledgeSource y no implementa lógica de orquestación.
+
+### 18.2 API administrativa y control de acceso local
+
+BMC-O dispondrá de una superficie de API administrativa destinada a los consumidores administrativos locales, entre ellos su WebGUI. Esta superficie estará bajo control de acceso local y será distinta, en cuanto a propósito y autorización, de las operaciones de API destinadas a la comunicación operativa con BMC-S.
+
+Se contempla que la propia instancia de BMC-O genere un token durante el inicio de su proceso. El token será propio de esa instancia en ejecución, tendrá carácter efímero y será validado por la misma instancia que lo generó. La validación no dependerá de un servicio de autenticación externo.
+
+El token constituye un mecanismo de autorización para el acceso local a la API administrativa; no representa una identidad lógica permanente de BMC-O, no sustituye la identidad criptográfica prevista para el ecosistema y no debe tratarse como una credencial persistente.
+
+El procedimiento de generación, almacenamiento en memoria, entrega al consumidor WebGUI, transporte local, renovación y revocación del token queda pendiente de especificación. En particular, su disponibilidad para el proceso WebGUI deberá resolverse sin convertirlo en una credencial pública ni exponerlo al navegador cliente.
+
+La API administrativa deberá limitar su escucha y acceso al ámbito local previsto para esta integración. Su exposición en interfaces de red públicas no forma parte de este diseño.
+
+### 18.3 Separación de servidores y procesos
+
+La arquitectura separará el servidor que expone la API administrativa del servidor web que entrega la WebGUI:
+
+- **ASGIServer de BMC-O:** forma parte del proceso principal de BMC-O y expone la API de aplicación, incluida la superficie administrativa local. La instancia de BMC-O conserva la propiedad del token y realiza su validación.
+- **Servidor WebGUI:** proporciona la aplicación web mediante un servidor y puerto independientes. La WebGUI actúa como cliente de la API administrativa de BMC-O y consume sus contratos para obtener la información que presenta.
+
+Por tanto, el servidor WebGUI no sustituye al ASGIServer, no aloja la lógica administrativa de BMC-O y no se conecta directamente a sus servicios funcionales. La comunicación entre ambos se realiza a través de la API de aplicación.
+
+La separación permite que BMC-O mantenga el control de sus servicios y de la autorización, mientras la WebGUI se despliega y opera como interfaz consumidora independiente. La ubicación concreta del servidor WebGUI y el mecanismo de comunicación local entre ambos servidores deberán quedar definidos en la configuración de despliegue. Para conservar el carácter local de la API administrativa, el diseño de referencia presupone que el servidor WebGUI se ejecuta en el mismo entorno de confianza que BMC-O y accede a la API por una dirección local.
+
+### 18.4 Relación de componentes
+
+```text
+BMC-O — Proceso principal
+├── Application Core
+├── Application API
+│   └── API administrativa
+│       └── Token efímero generado y validado por BMC-O
+├── ASGIServer
+│   └── Expone la API de aplicación
+└── Servicios BMC-O
+    ├── Registro y estado de servidores
+    └── Gestión y estado de tareas
+
+Servidor WebGUI — Servicio/proceso independiente
+└── WebGUI
+    └── Cliente de la API administrativa de BMC-O
+        └── Presenta servidores y tareas
+```
+
+Este esquema expresa límites de responsabilidad. No prescribe todavía una tecnología concreta para el servidor WebGUI, el protocolo de entrega del token ni el mecanismo de comunicación entre procesos.
+
+### 18.5 Estado de implementación
+
+Esta sección fija el objetivo arquitectónico de la WebGUI administrativa de BMC-O. No afirma que la API administrativa local, el token efímero, el servidor WebGUI independiente, las vistas de servidores o las vistas de tareas estén implementados actualmente.
