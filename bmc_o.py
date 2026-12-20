@@ -13,7 +13,8 @@ import uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import quote, urlencode, urlparse
+from urllib.request import Request, urlopen
 
 from src.capability_source import CapabilitySource, CapabilitySourceError
 
@@ -32,7 +33,7 @@ TASKS: dict[str, dict] = {}
 SERVERS: dict[str, dict] = {}
 LOCK = threading.Lock()
 ADMIN_TOKEN = ""
-GEOIP_READER = None
+IPINFO_TOKEN = ""
 
 
 def utc_now():
@@ -73,28 +74,16 @@ def is_loopback(address):
 
 
 def configure_geoip():
-    """Load an operator-provided MaxMind country database; no external lookup."""
-    global GEOIP_READER
-    database = os.environ.get("BMC_GEOIP_COUNTRY_DB")
-    if not database:
-        print("[BMC-O] GeoIP disabled; set BMC_GEOIP_COUNTRY_DB to a local .mmdb file.")
-        return
-    try:
-        from geoip2.database import Reader
-        GEOIP_READER = Reader(database)
-        print("[BMC-O] Local GeoIP country database loaded.")
-    except FileNotFoundError:
+    """Configure the optional IPinfo Lite lookup using an operator-provided token."""
+    global IPINFO_TOKEN
+    IPINFO_TOKEN = os.environ.get("BMC_IPINFO_TOKEN", "").strip()
+    if IPINFO_TOKEN:
+        print("[BMC-O] IPinfo Lite country lookup enabled.")
+    else:
         print(
-            f"[BMC-O] GeoIP database not found at {database!r}; "
-            "country and flag display are disabled. Registration and orchestration continue."
+            "[BMC-O] IP geolocation disabled; set BMC_IPINFO_TOKEN to enable IPinfo Lite. "
+            "Registration and orchestration continue."
         )
-        GEOIP_READER = None
-    except Exception as exc:
-        print(
-            f"[BMC-O] Could not load GeoIP database {database!r}: {exc}. "
-            "Country and flag display are disabled; registration and orchestration continue."
-        )
-        GEOIP_READER = None
 
 
 def observed_client_ip(handler):
@@ -131,20 +120,33 @@ def observed_client_ip(handler):
 
 
 def country_for_ip(address):
-    """Return country metadata only for globally routable IPs."""
-    if GEOIP_READER is None:
+    """Resolve country through IPinfo Lite; failures never block registration."""
+    if not IPINFO_TOKEN:
         return None, None, None
     try:
         parsed = ipaddress.ip_address(address)
         if not parsed.is_global:
             return None, None, None
-        result = GEOIP_READER.country(str(parsed))
-        country = result.country
-        code = country.iso_code
-        name = country.name
-        flag = "".join(chr(0x1F1E6 + ord(char) - ord("A")) for char in code) if code else None
+        query = urlencode({"token": IPINFO_TOKEN})
+        url = f"https://api.ipinfo.io/lite/{quote(str(parsed), safe=':')}?{query}"
+        request = Request(url, headers={"Accept": "application/json"}, method="GET")
+        with urlopen(request, timeout=3) as response:
+            raw = response.read(16 * 1024 + 1)
+        if len(raw) > 16 * 1024:
+            raise ValueError("IPinfo response exceeds 16 KiB")
+        result = json.loads(raw.decode("utf-8"))
+        if not isinstance(result, dict):
+            raise ValueError("IPinfo response must be a JSON object")
+        code = result.get("country_code")
+        name = result.get("country")
+        if not isinstance(code, str) or len(code) != 2 or not code.isalpha() or not code.isupper():
+            return None, None, None
+        if not isinstance(name, str) or not name.strip():
+            return None, None, None
+        flag = "".join(chr(0x1F1E6 + ord(char) - ord("A")) for char in code)
         return code, name, flag
-    except Exception:
+    except Exception as exc:
+        print(f"[BMC-O] IPinfo country lookup failed for {address}: {exc}")
         return None, None, None
 
 
@@ -432,5 +434,3 @@ if __name__ == "__main__":
         server.shutdown()
         server.server_close()
         remove_admin_token()
-        if GEOIP_READER is not None:
-            GEOIP_READER.close()
