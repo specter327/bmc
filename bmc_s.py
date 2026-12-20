@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import platform
 import socket
 import ssl
 import threading
@@ -249,6 +250,8 @@ def main():
                         help="Number of independent BMC-S worker identities (default: 1; maximum: 32)")
     parser.add_argument("--server-id", default=f"bmc-s-{uuid.uuid4()}",
                         help="Base server identity; worker suffixes are added when --threads > 1")
+    parser.add_argument("--register", action="store_true",
+                        help="Explicitly register this instance and report OS metadata to BMC-O")
     args = parser.parse_args()
     if (args.interval <= 0 or args.max_interval < args.interval
             or args.timeout <= 0 or not 1 <= args.threads <= 32):
@@ -270,6 +273,24 @@ def main():
         [args.server_id] if args.threads == 1
         else [f"{args.server_id}-{index:02d}" for index in range(1, args.threads + 1)]
     )
+    if args.register:
+        for worker_id in worker_ids:
+            status, registration = request_json(base_url, "/api/v1/servers/register", {
+                "server_identification": worker_id,
+                "os_name": platform.system(),
+                "os_release": platform.release(),
+            }, timeout=args.timeout)
+            if status != 201:
+                raise SystemExit(
+                    f"Explicit registration failed for {worker_id} "
+                    f"(HTTP {status}): {registration}"
+                )
+            print(
+                f"[BMC-S] Registered {worker_id}; OS={platform.system()} "
+                f"{platform.release()}; observed address will be determined by BMC-O.",
+                flush=True,
+            )
+
     stop_event = threading.Event()
     workers = [
         threading.Thread(
