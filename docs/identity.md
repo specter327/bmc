@@ -29,7 +29,7 @@ La identidad criptográfica utilizará Ed25519:
 
 - La **clave privada** permite generar firmas y debe permanecer bajo el control de su titular.
 - La **clave pública** permite verificar las firmas correspondientes y puede distribuirse a los componentes que necesiten validar la identidad.
-- La identidad criptográfica se asociará con la identidad lógica UUIDv7 de la entidad.
+- La identidad criptográfica se asociará con la identidad lógica UUIDv7 de la entidad. En el modelo de datos, la clave pública podrá representarse mediante `cryptographic_public_key`; su ausencia indica que la provisión criptográfica todavía no se ha completado. La clave privada nunca forma parte del objeto Identity serializado ni de los datos persistidos de Entity.
 
 La firma permite verificar que un contenido firmado no fue alterado y que fue firmado por quien controla la clave privada asociada a la clave pública verificada. No cifra el contenido ni demuestra que las afirmaciones firmadas sean verdaderas.
 
@@ -75,7 +75,7 @@ La implementación del sistema de identidad, la gestión de claves y los tokens 
 
 Antes de implementar el sistema deberán definirse:
 
-- Qué tipos de entidades tendrán identidad lógica y criptográfica obligatoria.
+- El procedimiento de provisión criptográfica y quién registra o vincula la clave pública Ed25519 con el UUIDv7. Toda instancia válida de `Entity` debe contener obligatoriamente un objeto `Identity`; la provisión de su clave pública Ed25519 queda pendiente de implementación.
 - Quién emite o registra las identidades y vincula UUIDv7 con claves públicas.
 - Cómo se generan, protegen, distribuyen, rotan y revocan las claves.
 - Cómo se establece y actualiza la confianza entre componentes de un mismo ecosistema.
@@ -83,3 +83,13 @@ Antes de implementar el sistema deberán definirse:
 - El formato y los campos de los tokens, sus destinatarios, permisos y vigencia.
 - Cómo se revocan o invalidan tokens y claves comprometidas.
 - Qué información de identidad y claves públicas conserva KnowledgeSource u otro componente.
+
+
+## Relación con Entity
+
+Toda `Entity` válida debe contener obligatoriamente:
+- `identity`: instancia de Identity.
+- `profile`: instancia de Profile.
+- `role`: `ORCHESTRATOR` o `SERVER`.
+
+La identidad lógica UUIDv7 es obligatoria en Identity. El campo de clave pública Ed25519 está previsto en el modelo de datos, pero la generación, provisión, almacenamiento seguro y verificación criptográfica no se consideran implementados por ese campo.
