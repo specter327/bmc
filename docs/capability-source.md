@@ -4,7 +4,7 @@
 
 CapabilitySource es el repositorio autoritativo de módulos de un ecosistema BMC. Mantiene los artefactos de los módulos y el catálogo de sus capacidades, metadatos y contratos. Se ofrece como un servicio independiente con una API HTTP; puede desplegarse en el mismo dispositivo que BMC-O o en otro servidor.
 
-El BMC-O de cada ecosistema conoce la dirección, el puerto y las credenciales del CapabilitySource autoritativo. BMC-O tiene el rol de administrador; las instancias BMC-S tienen el rol de usuario. CapabilitySource autentica las solicitudes y aplica autorización según el rol.
+El BMC-O de cada ecosistema conoce la dirección, el puerto y la credencial administrativa del CapabilitySource autoritativo. BMC-O tiene el rol `admin`; las instancias BMC-S acceden con el rol `user`. CapabilitySource autentica las solicitudes y aplica autorización según el rol. El mecanismo de provisión y control de acceso de BMC-S autorizados está pendiente de definición.
 
 CapabilitySource administra el catálogo y distribuye artefactos solicitados por usuarios autorizados. No orquesta tareas ni ejecuta directamente las operaciones de los módulos.
 
@@ -132,6 +132,23 @@ CapabilitySource/
 
 Cada módulo publicado debe declarar su identificación estable, versión y contratos de parámetros y resultados mediante ModuleContract y DataValue. El artefacto descargable contiene la implementación del módulo; el catálogo expone la información necesaria para descubrirlo y comprobar su contrato.
 
+## Configuración de conexión y acceso
+
+CapabilitySource se configura mediante los siguientes parámetros:
+
+| Parámetro | Tipo / restricción | Descripción |
+|---|---|---|
+| `address` | IPv4, IPv6 o nombre DNS | Dirección del servicio CapabilitySource. |
+| `port` | Entero entre 1 y 65535 | Puerto HTTP del servicio. |
+| `role` | `admin` o `user` | Rol con el que se autentica el consumidor. |
+| `password` | Cadena; solo para `admin` | Credencial del administrador, utilizada por BMC-O. |
+
+BMC-O se conecta con el rol `admin` y utiliza la contraseña administrativa para gestionar el repositorio y el catálogo. BMC-S accede con el rol `user`, limitado a las operaciones de consulta y descarga autorizadas.
+
+**Pendiente de definición:** todavía no está establecido el mecanismo mediante el cual BMC-O controlará y habilitará el acceso de sus instancias BMC-S autorizadas a CapabilitySource. En particular, queda por definir cómo se provisionarán, distribuirán, rotarán y revocarán las credenciales o el mecanismo de autenticación de los usuarios. No se presupone que BMC-S comparta la contraseña administrativa ni que exista ya un mecanismo de credenciales de usuario implementado.
+
+La dirección y el puerto identifican el servicio, independientemente de que se despliegue en el mismo dispositivo que BMC-O o en un servidor remoto.
+
 ## API y operaciones
 
 La API de CapabilitySource puede implementarse mediante HTTP. La API separa las operaciones administrativas de las operaciones disponibles para usuarios.
@@ -173,7 +190,7 @@ CapabilitySource puede desplegarse:
 1. En el mismo dispositivo servidor que BMC-O, como servicio independiente.
 2. En un dispositivo servidor distinto, accesible desde BMC-O y BMC-S mediante la red.
 
-En ambos casos existe una única fuente autoritativa configurada para cada ecosistema BMC. La configuración de BMC-O debe identificar explícitamente el host o dirección, puerto y credenciales de acceso de esa fuente. BMC-S utiliza credenciales de usuario para consultar, enumerar y descargar módulos.
+En ambos casos existe una única fuente autoritativa configurada para cada ecosistema BMC. La configuración de BMC-O debe identificar explícitamente la dirección, el puerto, el rol `admin` y la contraseña administrativa de esa fuente. BMC-S utiliza el rol `user` para consultar, enumerar y descargar módulos. El procedimiento por el que BMC-O autoriza y habilita a sus BMC-S para obtener acceso queda pendiente de definición.
 
 El servicio puede compartir infraestructura física con BMC-O, pero conserva su propio límite funcional, API, autenticación y ciclo de vida. La co-ubicación no significa que CapabilitySource forme parte del proceso de BMC-O.
 
