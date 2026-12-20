@@ -63,9 +63,8 @@ def request_json(base_url, path, payload=None, timeout=10):
                 sock = context.wrap_socket(connection, server_hostname=host)
             else:
                 sock = connection
-            with sock:
-                sock.settimeout(timeout)
-                sock.sendall(request)
+            sock.settimeout(timeout)
+            sock.sendall(request)
 
             received = bytearray()
             header_end = -1
