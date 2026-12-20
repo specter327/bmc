@@ -131,7 +131,7 @@ modules/
     ...
 ```
 
-Cada módulo publicado es un paquete Python. Su `__init__.py` constituye la interfaz de entrada y declara la implementación que hereda de `ModuleContract`, junto con `CAPABILITY` y sus esquemas DataValue de parámetros y resultados. Los demás archivos del directorio contienen la implementación auxiliar que necesite el paquete. El artefacto descargable contiene el paquete completo; el catálogo expone la información necesaria para descubrirlo y comprobar su contrato.
+Cada módulo publicado es un paquete Python. Su `__init__.py` constituye la interfaz de entrada y expone la implementación que hereda de `ModuleContract`; la clase de implementación declara `CAPABILITY` y sus esquemas DataValue de parámetros y resultados. Los demás archivos del directorio contienen la implementación auxiliar que necesite el paquete. El artefacto descargable contiene el paquete completo; el catálogo expone la información necesaria para descubrirlo y comprobar su contrato.
 
 ## Configuración de conexión y acceso
 
@@ -197,6 +197,6 @@ El servicio puede compartir infraestructura física con BMC-O, pero conserva su 
 
 ## Implementación actual y objetivo arquitectónico
 
-La implementación local existente en `src/capability_source.py` descubre paquetes Python mediante `importlib` desde un directorio configurado. El `__init__.py` de cada paquete es la interfaz pública del módulo y declara la clase que cumple `ModuleContract` y su metadata `CAPABILITY`; CapabilitySource valida sus esquemas DataValue. Este mecanismo es el cargador local de capacidades; todavía no implementa el servicio HTTP remoto, el repositorio de artefactos, las credenciales/roles ni las operaciones administrativas y de usuario descritas en este documento.
+La implementación local existente en `src/capability_source.py` descubre paquetes Python mediante `importlib` desde un directorio configurado. El `__init__.py` de cada paquete es la interfaz pública del módulo y expone la clase que cumple `ModuleContract` y declara `CAPABILITY`; CapabilitySource valida sus esquemas DataValue. Este mecanismo es el cargador local de capacidades; todavía no implementa el servicio HTTP remoto, el repositorio de artefactos, las credenciales/roles ni las operaciones administrativas y de usuario descritas en este documento.
 
 La evolución deberá conservar el contrato ModuleContract y la validación DataValue, integrando el cargador local con el servicio de repositorio. La importación dinámica ejecuta código: los artefactos descargados deben tratarse como software instalado explícitamente y de confianza, no como código que deba ejecutarse automáticamente por el mero hecho de consultarlo o descargarlo.
