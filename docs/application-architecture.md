@@ -278,7 +278,7 @@ Los subdirectorios son ilustrativos. Cada aplicación incorporará los servicios
 
 ### 10.4 Paquetes de módulos
 
-Los módulos funcionales se organizan como paquetes Python bajo `src/modules/`. Cada módulo tiene un directorio propio; su `__init__.py` constituye la interfaz pública y declara la implementación que cumple el contrato canónico `ModuleContract` y sus metadatos `CAPABILITY`.
+Los módulos funcionales se organizan como paquetes Python bajo `src/modules/`. Cada módulo tiene un directorio propio; su `__init__.py` constituye la interfaz pública y expone la implementación que cumple el contrato canónico `ModuleContract`; la clase de implementación declara sus metadatos `CAPABILITY`.
 
 ```text
 src/
