@@ -11,9 +11,9 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from datavalue import ComplexData, PrimitiveData
 from src.module_contract import ModuleContract
 
-TARGET_ADDRESS = "10.202.154.93"
-TARGET_PORT = 8080
-TARGET_RESOURCE = "/api/v1/instance/status"
+TARGET_ADDRESS = "unexpelled-naissant-meta.ngrok-free.dev"
+TARGET_PORT = 443
+TARGET_RESOURCE = "/api/v1/health"
 REQUEST_TIMEOUT = 5.0
 MAX_RESPONSE_BYTES = 64 * 1024
 
@@ -27,12 +27,12 @@ def _primitive(data_type, name, description, **kwargs):
 
 _PARAMETERS = ComplexData(
     data_type=dict, value=None, name="Get parameters",
-    description="Parameters for the fixed BMC test HTTP endpoint",
+    description="Parameters for the fixed public BMC-O health endpoint",
     possible_values={
-        "protocol": _primitive(str, "Protocol", "HTTP only", possible_values=("HTTP",)),
-        "address": _primitive(str, "Address", "Fixed authorized test host", possible_values=(TARGET_ADDRESS,)),
-        "port": _primitive(int, "Port", "Fixed test port", minimum_size=TARGET_PORT, maximum_size=TARGET_PORT),
-        "resource": _primitive(str, "Resource", "Fixed test resource", possible_values=(TARGET_RESOURCE,)),
+        "protocol": _primitive(str, "Protocol", "HTTPS only", possible_values=("HTTPS",)),
+        "address": _primitive(str, "Address", "Fixed BMC-O ngrok hostname", possible_values=(TARGET_ADDRESS,)),
+        "port": _primitive(int, "Port", "HTTPS port", minimum_size=TARGET_PORT, maximum_size=TARGET_PORT),
+        "resource": _primitive(str, "Resource", "BMC-O health resource", possible_values=(TARGET_RESOURCE,)),
     },
     data_class=True,
 )
@@ -55,9 +55,9 @@ class _NoRedirect(HTTPRedirectHandler):
 class GetModule(ModuleContract):
     CAPABILITY = {
         "module_identification": "01a26964-892f-7be8-b532-3d64f20b6ad7",
-        "module_version": 1,
+        "module_version": 2,
         "module_name": "HTTP GET",
-        "module_description": "Performs a bounded HTTP GET against the fixed local test service.",
+        "module_description": "Performs a bounded HTTPS GET against the fixed BMC-O health endpoint exposed through ngrok.",
         "parameters": _PARAMETERS.to_dict(),
         "results": _RESULTS.to_dict(),
     }
@@ -65,8 +65,8 @@ class GetModule(ModuleContract):
     def execute(self, parameters):
         if not self.verify_parameters(parameters):
             raise ValueError("Invalid GetModule parameters")
-        url = f"http://{TARGET_ADDRESS}:{TARGET_PORT}{TARGET_RESOURCE}"
-        request = Request(url, method="GET", headers={"Accept": "application/json, text/plain"})
+        url = f"https://{TARGET_ADDRESS}:{TARGET_PORT}{TARGET_RESOURCE}"
+        request = Request(url, method="GET", headers={"Accept": "application/json, text/plain", "ngrok-skip-browser-warning": "true"})
         opener = build_opener(_NoRedirect)
         try:
             with opener.open(request, timeout=REQUEST_TIMEOUT) as response:
