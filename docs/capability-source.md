@@ -145,7 +145,7 @@ CapabilitySource se configura mediante los siguientes parámetros:
 
 BMC-O se conecta con el rol `admin` y utiliza la contraseña administrativa para gestionar el repositorio y el catálogo. BMC-S accede con el rol `user`, limitado a las operaciones de consulta y descarga autorizadas.
 
-**Pendiente de definición:** todavía no está establecido el mecanismo mediante el cual BMC-O controlará y habilitará el acceso de sus instancias BMC-S autorizadas a CapabilitySource. En particular, queda por definir cómo se provisionarán, distribuirán, rotarán y revocarán las credenciales o el mecanismo de autenticación de los usuarios. No se presupone que BMC-S comparta la contraseña administrativa ni que exista ya un mecanismo de credenciales de usuario implementado.
+**Pendiente de definición:** todavía no está establecido el mecanismo mediante el cual BMC-O controlará y habilitará el acceso de sus instancias BMC-S autorizadas a CapabilitySource. La arquitectura de identidad de BMC contempla UUIDv7 para identidad lógica y Ed25519 para identidad criptográfica; las firmas Ed25519 podrán respaldar tokens de autorización para el rol `user`. Quedan por definir la emisión, distribución, validación, vigencia y revocación de esos tokens, así como la distribución de claves públicas de confianza. No se presupone que BMC-S comparta la contraseña administrativa ni que el mecanismo de tokens esté implementado.
 
 La dirección y el puerto identifican el servicio, independientemente de que se despliegue en el mismo dispositivo que BMC-O o en un servidor remoto.
 
