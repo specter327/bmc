@@ -515,3 +515,34 @@ Este esquema expresa límites de responsabilidad. No prescribe todavía una tecn
 ### 18.5 Estado de implementación
 
 La primera implementación funcional está disponible en `bmc_o.py` y `webgui.py`. Incluye el endpoint administrativo local, token efímero, servidor WebGUI independiente en otro puerto, actualización automática del panel cada tres segundos y vistas de servidores y tareas. En esta prueba rápida, ambos servidores utilizan `ThreadingHTTPServer` de la biblioteca estándar de Python; la migración de la API de BMC-O al ASGIServer previsto en la arquitectura permanece pendiente. La información se mantiene en memoria: no se integra todavía con KnowledgeSource. El registro de servidores se basa en la identidad declarada en las solicitudes de reclamación y no constituye autenticación criptográfica de BMC-S.
+
+
+### 18.6 Registro explícito de instancias BMC-S e información de país
+
+BMC-S puede realizar un registro explícito ante BMC-O mediante la opción de ejecución `--register`. Esta operación es opt-in: sin esa opción, BMC-S conserva el flujo operativo anterior y no transmite metadatos adicionales de inventario.
+
+Durante el registro:
+
+- BMC-S declara su identificación y el sistema operativo mediante `platform.system()` y `platform.release()`.
+- BMC-O obtiene la dirección IP observada directamente de la conexión TCP entrante (`client_address`); no confía en cabeceras reenviadas como `X-Forwarded-For`.
+- BMC-O conserva la IP y los metadatos declarados en el registro en memoria. No mantiene historial de direcciones ni historial geográfico.
+- El registro devuelve la dirección observada para confirmación. La IP no se utiliza como identidad ni como mecanismo de autenticación.
+
+La determinación de país es opcional y local. BMC-O utiliza la biblioteca Python `geoip2` con una base MaxMind GeoLite2 Country en formato MMDB proporcionada y configurada por el operador mediante `BMC_GEOIP_COUNTRY_DB`. No realiza consultas a servicios GeoIP externos ni transmite la dirección IP a terceros. Solo se intenta resolver país para direcciones globalmente enrutable; las direcciones privadas, loopback o no globales no reciben país ni bandera. La bandera mostrada en WebGUI corresponde al código de país de la base local, no a una ubicación precisa.
+
+La WebGUI presenta identificación, sesión, IP observada, bandera/nombre de país cuando la base local resuelve el dato y sistema operativo declarado. Los datos se mantienen en memoria y se pierden al reiniciar BMC-O. El registro no constituye autenticación criptográfica: las solicitudes de registro no están autenticadas en el MVP y los metadatos del sistema operativo son declarativos.
+
+Ejemplo de registro explícito:
+
+```sh
+python3 bmc_s.py --register
+```
+
+Para activar la resolución de país, el operador debe instalar las dependencias del proyecto, disponer legalmente de una base GeoLite2 Country y configurar su ruta local:
+
+```sh
+export BMC_GEOIP_COUNTRY_DB=/ruta/a/GeoLite2-Country.mmdb
+python3 bmc_o.py
+```
+
+La base MMDB no se incluye en el repositorio. Su obtención, licencia, actualización y mantenimiento corresponden al operador.
