@@ -32,6 +32,7 @@ TASKS: dict[str, dict] = {}
 SERVERS: dict[str, dict] = {}
 LOCK = threading.Lock()
 ADMIN_TOKEN = ""
+GEOIP_READER = None
 
 
 def utc_now():
@@ -69,6 +70,39 @@ def is_loopback(address):
         return ipaddress.ip_address(address.split("%", 1)[0]).is_loopback
     except ValueError:
         return False
+
+
+def configure_geoip():
+    """Load an operator-provided MaxMind country database; no external lookup."""
+    global GEOIP_READER
+    database = os.environ.get("BMC_GEOIP_COUNTRY_DB")
+    if not database:
+        print("[BMC-O] GeoIP disabled; set BMC_GEOIP_COUNTRY_DB to a local .mmdb file.")
+        return
+    try:
+        from geoip2.database import Reader
+        GEOIP_READER = Reader(database)
+        print("[BMC-O] Local GeoIP country database loaded.")
+    except Exception as exc:
+        raise RuntimeError(f"Could not load GeoIP database {database!r}: {exc}") from exc
+
+
+def country_for_ip(address):
+    """Return country metadata only for globally routable IPs."""
+    if GEOIP_READER is None:
+        return None, None, None
+    try:
+        parsed = ipaddress.ip_address(address)
+        if not parsed.is_global:
+            return None, None, None
+        result = GEOIP_READER.country(str(parsed))
+        country = result.country
+        code = country.iso_code
+        name = country.name
+        flag = "".join(chr(0x1F1E6 + ord(char) - ord("A")) for char in code) if code else None
+        return code, name, flag
+    except Exception:
+        return None, None, None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -128,6 +162,13 @@ class Handler(BaseHTTPRequestHandler):
                     "first_seen": item["first_seen"],
                     "last_seen": item["last_seen"],
                     "session_active": active,
+                    "observed_ip": item.get("observed_ip"),
+                    "os_name": item.get("os_name"),
+                    "os_release": item.get("os_release"),
+                    "country_code": item.get("country_code"),
+                    "country_name": item.get("country_name"),
+                    "country_flag": item.get("country_flag"),
+                    "registered_at": item.get("registered_at"),
                 })
             tasks = [dict(item) for item in TASKS.values()]
 
@@ -177,6 +218,44 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         try:
+            if path == "/api/v1/servers/register":
+                body = self.read_json()
+                server_id = body.get("server_identification")
+                os_name = body.get("os_name")
+                os_release = body.get("os_release")
+                if not isinstance(server_id, str) or not server_id.strip():
+                    return self.send_json(400, {"error": "server_identification required"})
+                if not isinstance(os_name, str) or not os_name.strip() or len(os_name) > 100:
+                    return self.send_json(400, {"error": "valid os_name required"})
+                if not isinstance(os_release, str) or not os_release.strip() or len(os_release) > 150:
+                    return self.send_json(400, {"error": "valid os_release required"})
+                server_id = server_id.strip()[:200]
+                observed_ip = self.client_address[0]
+                country_code, country_name, country_flag = country_for_ip(observed_ip)
+                now = utc_now()
+                with LOCK:
+                    previous = SERVERS.get(server_id, {})
+                    SERVERS[server_id] = {
+                        **previous,
+                        "first_seen": previous.get("first_seen", now),
+                        "last_seen": previous.get("last_seen", now),
+                        "_last_seen_epoch": previous.get("_last_seen_epoch", time.time()),
+                        "observed_ip": observed_ip,
+                        "os_name": os_name.strip(),
+                        "os_release": os_release.strip(),
+                        "country_code": country_code,
+                        "country_name": country_name,
+                        "country_flag": country_flag,
+                        "registered_at": now,
+                    }
+                print(f"[BMC-O] Explicit registration received from {server_id} ({observed_ip})")
+                return self.send_json(201, {
+                    "server_identification": server_id,
+                    "registered_at": now,
+                    "observed_ip": observed_ip,
+                    "country_code": country_code,
+                })
+
             if path == "/api/v1/tasks":
                 body = self.read_json()
                 module_id = body.get("module_identification")
@@ -222,6 +301,7 @@ class Handler(BaseHTTPRequestHandler):
                 with LOCK:
                     previous = SERVERS.get(server_id)
                     SERVERS[server_id] = {
+                        **(previous or {}),
                         "first_seen": previous["first_seen"] if previous else now_text,
                         "last_seen": now_text,
                         "_last_seen_epoch": now_epoch,
@@ -294,6 +374,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    configure_geoip()
     ADMIN_TOKEN = create_admin_token()
     print(f"[BMC-O] Authoritative capabilities loaded: {len(CAPABILITIES.modules)}")
     print(f"[BMC-O] Listening on http://{HOST}:{PORT}")
@@ -308,3 +389,5 @@ if __name__ == "__main__":
         server.shutdown()
         server.server_close()
         remove_admin_token()
+        if GEOIP_READER is not None:
+            GEOIP_READER.close()
