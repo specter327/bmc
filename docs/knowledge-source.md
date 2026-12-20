@@ -8,7 +8,7 @@ La base de datos configurada constituye la fuente persistente autoritativa de lo
 
 KnowledgeSource es conceptualmente distinta de `CapabilitySource`:
 
-- **CapabilitySource** descubre dinámicamente módulos disponibles y sus contratos/capacidades.
+- **CapabilitySource** es el repositorio autoritativo de módulos, artefactos y sus contratos/capacidades. BMC-O lo administra y BMC-S lo consulta como usuario.
 - **KnowledgeSource** conserva el conocimiento y los registros operativos que BMC necesita consultar y mantener a lo largo del tiempo.
 
 ## Dominio de conocimiento
@@ -133,8 +133,14 @@ Cada operación abre una conexión independiente. Las consultas usan parámetros
 - **CapabilitySource:** mantiene el catálogo autoritativo de capacidades y contratos a partir de módulos Python instalados y cargados dinámicamente. No ejecuta directamente las operaciones de los módulos ni administra tareas.
 - **KnowledgeSource:** proporciona persistencia duradera para perfiles, tareas, campañas, resultados y auditoría. El soporte implementado actualmente cubre perfiles y auditoría; las entidades del dominio de tareas y campañas están pendientes.
 - **BMC-O:** conserva la responsabilidad de orquestar tareas y campañas. Actualmente mantiene los datos operativos de tareas en memoria; deberá integrar KnowledgeSource para persistirlos.
-- **BMC-S:** participa en la atención y ejecución de tareas mediante los contratos de aplicación. La persistencia central del conocimiento operativo corresponde a KnowledgeSource a través de BMC-O, no a un almacenamiento autónomo de BMC-S.
+- **BMC-S:** participa en la atención y ejecución de tareas mediante los contratos de aplicación. No necesita conectarse a KnowledgeSource ni conocer su endpoint o credenciales. La persistencia central del conocimiento operativo corresponde a KnowledgeSource a través de BMC-O, no a un almacenamiento autónomo ni a una conexión directa desde BMC-S.
 
 ## Privacidad y operación
 
 Los perfiles pueden contener hostname y direcciones IP locales. Los registros de tareas y campañas también pueden contener parámetros, resultados y metadatos operativos. Antes de persistir o permitir consultar esos datos, los componentes deben aplicar autorización, controles de acceso y políticas de retención correspondientes. Restringir el acceso de red al servidor PostgreSQL, usar una cuenta dedicada, limitar sus privilegios y proteger las copias de seguridad. Los eventos de auditoría no deben incluir contraseñas, tokens ni secretos.
+
+## Acceso desde BMC-O y BMC-S
+
+KnowledgeSource es una dependencia de persistencia del ecosistema gestionada a través de BMC-O. BMC-O es el único componente BMC que necesita conocer y conectarse a KnowledgeSource para consultar y persistir tareas, campañas, perfiles y auditoría.
+
+BMC-S no necesita conocer la existencia técnica de KnowledgeSource ni disponer de su dirección, puerto o credenciales. BMC-S reporta la información operativa a BMC-O mediante el contrato de comunicación correspondiente; BMC-O es responsable de persistirla en KnowledgeSource. No se establece conectividad directa entre BMC-S y la base de datos.
