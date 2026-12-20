@@ -131,7 +131,7 @@ modules/
     ...
 ```
 
-Cada módulo publicado es un paquete Python. Su `__init__.py` constituye la interfaz de entrada y expone la implementación que hereda de `ModuleContract`; la clase de implementación declara `CAPABILITY` y sus esquemas DataValue de parámetros y resultados. Los demás archivos del directorio contienen la implementación auxiliar que necesite el paquete. El artefacto descargable contiene el paquete completo; el catálogo expone la información necesaria para descubrirlo y comprobar su contrato.
+Cada módulo publicado es un paquete Python. Su `__init__.py` constituye la interfaz de entrada y expone la implementación que hereda de `ModuleContract`; la clase de implementación declara `CAPABILITY` y sus esquemas DataValue de parámetros y resultados. La implementación debe proporcionar `execute`, `verify_parameters` y `verify_results`; CapabilitySource no registra clases que permanezcan abstractas por incumplir esos métodos. Los demás archivos del directorio contienen la implementación auxiliar que necesite el paquete. El artefacto descargable contiene el paquete completo; el catálogo expone la información necesaria para descubrirlo y comprobar su contrato.
 
 ## Configuración de conexión y acceso
 
