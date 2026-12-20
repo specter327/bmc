@@ -11,6 +11,10 @@ BMC es un proyecto de software modular con una arquitectura centralizada.
 - **CapabilitySource:** catálogo autoritativo que descubre metadatos y contratos mediante importación dinámica de módulos Python, utilizando la clase base canónica `ModuleContract`. Consulta [docs/capability-source.md](docs/capability-source.md).
 - **KnowledgeSource:** adaptador PostgreSQL para persistencia explícita de perfiles de entidades y auditoría. Consulta [docs/knowledge-source.md](docs/knowledge-source.md).
 
+## Producto Mínimo Viable
+
+El escenario de aceptación, el alcance y las exclusiones del MVP están definidos en [docs/mvp.md](docs/mvp.md).
+
 ## Objetivo de compatibilidad
 
 La matriz de compatibilidad del proyecto está definida en [docs/compatibility.md](docs/compatibility.md).
