@@ -45,8 +45,7 @@ class ProfileSerializationTests(unittest.TestCase):
 
     def test_profile_json_round_trip(self):
         profile = sample_profile()
-        restored = Profile.from_json(profile.to_json())
-        self.assertEqual(restored, profile)
+        self.assertEqual(Profile.from_json(profile.to_json()), profile)
 
     def test_unknown_values_are_preserved(self):
         profile = Profile(
@@ -68,16 +67,11 @@ class ProfileSerializationTests(unittest.TestCase):
 
     def test_ram_accepts_non_negative_integer_and_unknown(self):
         self.assertEqual(HardwareProfile.from_dict({"ram_bytes": 0}).ram_bytes, 0)
-        self.assertEqual(
-            HardwareProfile.from_dict({"ram_bytes": "UNKNOWN"}).ram_bytes,
-            "UNKNOWN",
-        )
+        self.assertEqual(HardwareProfile.from_dict({"ram_bytes": "UNKNOWN"}).ram_bytes, "UNKNOWN")
 
     def test_interface_addresses_must_be_strings(self):
         with self.assertRaises(ValueError):
-            NetworkInterfaceProfile.from_dict(
-                {"name": "eth0", "addresses": ["192.0.2.1", 42]}
-            )
+            NetworkInterfaceProfile.from_dict({"name": "eth0", "addresses": ["192.0.2.1", 42]})
 
     def test_interface_name_must_not_be_empty(self):
         with self.assertRaises(ValueError):
@@ -96,30 +90,53 @@ class ProfileSerializationTests(unittest.TestCase):
             Profile.from_json("{not-json")
 
 
+class IdentityTests(unittest.TestCase):
+    def test_create_generates_uuidv7(self):
+        identity = Identity.create()
+        self.assertEqual(identity.logical_identification.split("-")[2][0], "7")
+
+    def test_uuidv4_is_rejected(self):
+        with self.assertRaises(ValueError):
+            Identity("00000000-0000-4000-8000-000000000001")
+
+    def test_optional_ed25519_public_key_round_trip(self):
+        identity = Identity(
+            "00000000-0000-7000-8000-000000000001",
+            cryptographic_public_key="encoded-public-key",
+        )
+        self.assertEqual(Identity.from_dict(identity.to_dict()), identity)
+
+
 class EntitySerializationTests(unittest.TestCase):
-    def test_entity_round_trip_with_profile(self):
+    def test_entity_round_trip(self):
         entity = Entity(
             identity=Identity("00000000-0000-7000-8000-000000000001"),
-            role=Role.SERVER,
             profile=sample_profile(),
+            role=Role.SERVER,
         )
-        self.assertEqual(Entity.from_dict(entity.to_dict()).to_dict(), entity.to_dict())
-        self.assertEqual(Entity.from_json(entity.to_json()).to_dict(), entity.to_dict())
+        self.assertEqual(Entity.from_dict(entity.to_dict()), entity)
+        self.assertEqual(Entity.from_json(entity.to_json()), entity)
 
-    def test_entity_allows_absent_optional_sections(self):
-        self.assertEqual(Entity.from_dict({}).to_dict(), {
-            "identity": None,
-            "role": None,
-            "profile": None,
-        })
-
-    def test_entity_rejects_invalid_identity_instead_of_silently_dropping_it(self):
+    def test_entity_requires_identity_profile_and_role(self):
         with self.assertRaises(ValueError):
-            Entity.from_dict({"identity": {"logical_identification": ""}})
+            Entity(identity=None, profile=sample_profile(), role=Role.SERVER)
+        with self.assertRaises(ValueError):
+            Entity(identity=Identity.create(), profile=None, role=Role.SERVER)
+        with self.assertRaises(ValueError):
+            Entity(identity=Identity.create(), profile=sample_profile(), role=None)
+
+    def test_entity_from_dict_requires_all_components(self):
+        with self.assertRaises(ValueError):
+            Entity.from_dict({})
 
     def test_entity_rejects_unknown_role(self):
+        data = {
+            "identity": Identity.create().to_dict(),
+            "profile": sample_profile().to_dict(),
+            "role": "USER",
+        }
         with self.assertRaises(ValueError):
-            Entity.from_dict({"role": "UNKNOWN_ROLE"})
+            Entity.from_dict(data)
 
     def test_entity_rejects_non_object_json(self):
         with self.assertRaises(ValueError):
