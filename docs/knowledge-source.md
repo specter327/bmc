@@ -68,6 +68,8 @@ La implementación actual de `KnowledgeSource` proporciona:
 - Persistencia de perfiles `Entity` que otro componente entregue explícitamente.
 - Consulta de un perfil por su `logical_identification`.
 - Registro explícito de eventos de auditoría.
+
+La tabla de perfiles implementada conserva actualmente la identificación lógica, el rol y el perfil JSONB. La persistencia de la clave pública Ed25519 asociada a Identity todavía no está implementada.
 - Conexión PostgreSQL mediante Psycopg 3 y configuración por variables de entorno.
 - Creación de las tablas `bmc_entity_profiles` y `bmc_audit_events`.
 
