@@ -18,7 +18,7 @@ El módulo representa **la capacidad**: define qué se puede hacer y proporciona
 
 ### Contrato de módulo (ModuleContract)
 
-Contrato de implementación que identifica los paquetes Python que pueden ser descubiertos como módulos BMC. Define la interfaz que debe cumplir la implementación. La declaración `CAPABILITY` contiene identificación, versión, nombre, descripción y esquemas de parámetros y resultados.
+Contrato de implementación que identifica los paquetes Python que pueden ser descubiertos como módulos BMC. Define los métodos `execute`, `verify_parameters` y `verify_results`, que la implementación concreta debe proporcionar. La declaración `CAPABILITY` contiene identificación, versión, nombre, descripción y esquemas de parámetros y resultados.
 
 `CapabilityModule` es la representación descriptiva que CapabilitySource construye a partir de esa declaración; no es un segundo contrato ejecutable ni sustituye al paquete.
 
