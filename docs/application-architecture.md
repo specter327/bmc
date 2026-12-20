@@ -528,7 +528,9 @@ Durante el registro:
 - BMC-O conserva la IP y los metadatos declarados en el registro en memoria. No mantiene historial de direcciones ni historial geográfico.
 - El registro devuelve la dirección observada para confirmación. La IP no se utiliza como identidad ni como mecanismo de autenticación.
 
-La determinación de país es opcional y local. Si BMC-O está detrás de un túnel o proxy, la IP TCP observada puede ser la del propio proxy; para resolver la IP externa, el operador debe declarar sus redes de confianza en `BMC_TRUSTED_PROXIES`. Solo se acepta `X-Forwarded-For` cuando el par TCP pertenece a una de esas redes. La determinación de país utiliza la biblioteca Python `geoip2` con una base MaxMind GeoLite2 Country en formato MMDB proporcionada y configurada por el operador mediante `BMC_GEOIP_COUNTRY_DB`. No realiza consultas a servicios GeoIP externos ni transmite la dirección IP a terceros. Solo se intenta resolver país para direcciones globalmente enrutable; las direcciones privadas, loopback o no globales no reciben país ni bandera. La bandera mostrada en WebGUI corresponde al código de país de la base local, no a una ubicación precisa.
+La determinación de país es opcional y utiliza el servicio externo IPinfo Lite. El operador configura el token mediante la variable de entorno `BMC_IPINFO_TOKEN`, disponible exclusivamente en BMC-O. Durante el registro explícito, BMC-O consulta por HTTPS el endpoint `https://api.ipinfo.io/lite/{ip}` y consume los campos `country_code` y `country`. La consulta solo se realiza para direcciones IP globales. La IP se transmite a IPinfo, por lo que el operador debe considerar las condiciones de privacidad y tratamiento de datos del proveedor. El token no se envía a BMC-S ni al navegador de la WebGUI.
+
+La consulta tiene un timeout acotado y un límite de tamaño de respuesta. Si el token no está configurado, el proveedor falla o la respuesta no cumple el contrato esperado, BMC-O omite la geolocalización y continúa el registro y la orquestación sin bloquearlos. La bandera mostrada en WebGUI corresponde al código de país devuelto por el proveedor y no representa una ubicación precisa.
 
 La WebGUI presenta identificación, sesión, IP observada, bandera/nombre de país cuando la base local resuelve el dato y sistema operativo declarado. Los datos se mantienen en memoria y se pierden al reiniciar BMC-O. El registro no constituye autenticación criptográfica: las solicitudes de registro no están autenticadas en el MVP y los metadatos del sistema operativo son declarativos.
 
@@ -538,13 +540,13 @@ Ejemplo de registro explícito:
 python3 bmc_s.py --register
 ```
 
-Para activar la resolución de país, el operador debe instalar las dependencias del proyecto, disponer legalmente de una base GeoLite2 Country y configurar su ruta local:
+Para activar la resolución de país, configura el token que hayas obtenido de IPinfo:
 
 ```sh
-export BMC_GEOIP_COUNTRY_DB=/ruta/a/GeoLite2-Country.mmdb
-# Solo si BMC-O recibe conexiones desde un proxy local controlado:
+export BMC_IPINFO_TOKEN="tu_token_de_ipinfo"
+# Solo si BMC-O recibe conexiones desde un proxy controlado:
 export BMC_TRUSTED_PROXIES=127.0.0.1/32,::1/128
 python3 bmc_o.py
 ```
 
-La base MMDB no se incluye en el repositorio. Su obtención, licencia, actualización y mantenimiento corresponden al operador. Si la ruta no existe o la base no puede abrirse, BMC-O emite una advertencia, deshabilita únicamente la resolución de país y continúa su ejecución normal.
+El token debe inyectarse en el entorno del proceso y no guardarse en el repositorio ni incluirse en argumentos visibles del proceso. Si no se configura, BMC-O deshabilita únicamente la resolución de país y continúa su ejecución normal.
