@@ -1,30 +1,50 @@
 # Topología de BMC
 
-## Estructura actual
+## Estructura del MVP
 
-La topología actualmente implementada y utilizada como referencia para el MVP se compone de:
+La topología lógica del MVP se compone de:
 
 - **1 Orquestador (BMC-O)**.
-- **1 Fuente de Conocimiento (KnowledgeSource)**.
-- **1 Fuente de Capacidad (CapabilitySource)**.
+- **1 KnowledgeSourceService**, integrado en la composición de BMC-O y respaldado por PostgreSQL.
+- **1 CapabilitySourceService**, integrado en la composición de BMC-O y propietario del repositorio local de módulos.
 - **N Servidores (BMC-S)**.
 
-KnowledgeSource y CapabilitySource se relacionan con el Orquestador. El Orquestador mantiene la comunicación operativa con una o varias instancias BMC-S.
+KnowledgeSourceService y CapabilitySourceService son servicios funcionales de BMC-O, no procesos ni dispositivos independientes. Ambos exponen sus operaciones mediante routers/API que se montan en el ASGIServer común de BMC-O. El ASGIServer es el servidor HTTP de la aplicación; no existe un servidor HTTP separado para cada fuente.
 
-## Diagrama de la topología actual
+PostgreSQL es el backend de persistencia de KnowledgeSource. Puede ejecutarse localmente o en un servidor de base de datos remoto según la configuración, pero no constituye otra instancia BMC ni altera la composición de servicios de BMC-O.
+
+CapabilitySource mantiene su repositorio dentro de la instalación de BMC-O durante el MVP. No se despliega en otro dispositivo ni requiere dirección o puerto propios.
+
+## Diagrama de la topología del MVP
 
 ```text
- K.S   C.S
-    \\ /
-     |
- Orquestador <-> N Servidor(es)
+                 BMC-O
+  +--------------------------------------+
+  | Application Core / Services Platform |
+  |                                      |
+  |  KnowledgeSourceService              |
+  |  CapabilitySourceService              |
+  |  TaskOrchestratorService              |
+  |  ServerOrchestratorService            |
+  |               |                      |
+  |        Application API               |
+  |               |                      |
+  |           ASGIServer                 |
+  +---------------+----------------------+
+                  |
+          +-------+-------+
+          |               |
+      PostgreSQL       N BMC-S
+   (KnowledgeSource)  (servidores)
 ```
+
+El diagrama representa límites lógicos. PostgreSQL es el almacenamiento externo de KnowledgeSource; BMC-S se comunica con la API de BMC-O. CapabilitySource permanece dentro de la instalación de BMC-O y sus rutas forman parte del ASGIServer de la aplicación.
 
 ## Escalabilidad de orquestación: dirección futura
 
 Además de la escalabilidad horizontal de BMC-S y de la escalabilidad funcional mediante módulos, BMC contempla una tercera dimensión: **la escalabilidad de orquestación**.
 
-La dirección arquitectónica futura permitirá desplegar múltiples instancias BMC-O dentro de un mismo ecosistema, conectadas a una KnowledgeSource y una CapabilitySource compartidas.
+La dirección arquitectónica futura permitirá desplegar múltiples instancias BMC-O dentro de un mismo ecosistema, conectadas a una KnowledgeSource compartida y a una CapabilitySource compartida o externalizada. Esto supondría evolucionar la ubicación local de CapabilitySource definida para el MVP; no forma parte de la topología actual.
 
 - **BMC-O:** varias instancias podrán atender solicitudes y distribuir la carga de coordinación y orquestación.
 - **KnowledgeSource:** será la fuente persistente y autoritativa compartida del conocimiento operativo del ecosistema, incluidos tareas, campañas, estados y resultados.
@@ -75,4 +95,4 @@ Estas dimensiones pueden evolucionar de manera independiente. La cantidad de com
 
 ## Estado de esta dirección
 
-La topología de un BMC-O, una KnowledgeSource, una CapabilitySource y N BMC-S corresponde al modelo actual y al alcance del MVP. La operación de múltiples BMC-O sobre fuentes compartidas es una dirección arquitectónica futura documentada, no una capacidad implementada ni un requisito del MVP.
+La topología del MVP es un BMC-O que contiene los servicios KnowledgeSourceService y CapabilitySourceService, respaldado por PostgreSQL para la persistencia de KnowledgeSource, y N BMC-S. CapabilitySource es local a BMC-O. La operación de múltiples BMC-O sobre fuentes compartidas es una dirección arquitectónica futura documentada, no una capacidad implementada ni un requisito del MVP.
