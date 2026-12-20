@@ -45,7 +45,9 @@ python3 webgui.py
 
 Abre `http://127.0.0.1:12222` en el navegador del mismo computador. La interfaz consulta la API administrativa local de BMC-O y actualiza el panel cada tres segundos. BMC-O genera un token efímero al arrancar; el backend WebGUI lo utiliza localmente y no lo entrega al navegador. La WebGUI escucha únicamente en loopback.
 
-El registro de servidores se alimenta de las solicitudes de reclamación de BMC-S. Una sesión se muestra activa mientras exista actividad observada durante los últimos 45 segundos. Tanto las tareas como el registro de servidores permanecen en memoria y se pierden al reiniciar BMC-O.
+El registro básico de actividad se alimenta de las solicitudes de reclamación. Para compartir explícitamente IP observada y sistema operativo, inicia BMC-S con la opción `--register`; BMC-O obtiene la IP de la conexión y BMC-S declara el sistema operativo. El país solo se determina si el operador configura una base GeoIP local. Una sesión se muestra activa mientras exista actividad observada durante los últimos 45 segundos. Tanto las tareas como el registro de servidores permanecen en memoria y se pierden al reiniciar BMC-O.
+
+Para habilitar la bandera de país, instala las dependencias y configura `BMC_GEOIP_COUNTRY_DB` con la ruta a una base de datos MaxMind GeoLite2 Country (`.mmdb`) obtenida por el operador. No se consulta ningún servicio GeoIP externo. Sin esa base, la interfaz muestra la IP y el sistema operativo, pero no una bandera.
 
 ## Conexión de prueba entre dispositivos
 
