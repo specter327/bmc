@@ -37,6 +37,15 @@ th{color:#9aa8ba;font-weight:600}
 .active{color:#8ee0b1}.inactive{color:#f2c879}
 .error{color:#ff9b9b}button{background:#26374a;color:#e8edf5;border:1px solid #40536a;border-radius:8px;padding:8px 12px}
 @media(max-width:600px){body{padding:16px}header{align-items:flex-start;flex-direction:column}}
+
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0b1119;color:#e7edf6;font-synthesis:none}
+body{max-width:1560px;padding:30px clamp(16px,3vw,44px);line-height:1.45;background:radial-gradient(ellipse at 10% 0%,#17283b 0,transparent 38%),#0b1119}
+header{align-items:center;margin-bottom:26px}h1{font-size:clamp(1.45rem,2.5vw,2rem);letter-spacing:-.035em}.muted{color:#93a4b8}#status{margin-top:7px;font-size:.8rem}
+button{cursor:pointer;background:#24364a;border:1px solid #405873;padding:9px 15px;font-weight:650}button:hover{background:#304a65;border-color:#6b8bab}
+.grid{grid-template-columns:repeat(6,minmax(130px,1fr));gap:12px;margin:20px 0 26px}.card,section{background:linear-gradient(145deg,#172433,#131e2b);border:1px solid #293b50;border-radius:14px;box-shadow:0 8px 28px #0002}.card{padding:17px}.card .value{font-size:clamp(1.7rem,3vw,2.2rem);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+section{margin:14px 0;padding:18px;overflow:hidden}section h2{font-size:1rem;letter-spacing:.01em;margin-bottom:14px}.table-wrap{overflow:auto;max-height:480px;border:1px solid #29394c;border-radius:9px}table{min-width:760px;font-size:.84rem}th,td{padding:11px 12px;border-bottom:1px solid #263648}th{position:sticky;top:0;background:#1b2a3a;z-index:1;font-size:.75rem;text-transform:uppercase;letter-spacing:.055em;color:#a8b8ca}tbody tr:hover{background:#ffffff08}tbody tr:last-child td{border-bottom:0}
+.pill{font-weight:650;padding:4px 10px;background:#26374a;border:1px solid #3b526b}.active{color:#8ee0b1;background:#15382e;border-color:#24614b}.inactive{color:#f2c879;background:#3b3020;border-color:#65502e}.error{color:#ff9b9b}.table-note{font-size:.78rem;color:#91a3b8;padding:9px 2px 0}.empty{color:#91a3b8;text-align:center;padding:22px}
+@media(max-width:1100px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:600px){body{padding:18px 12px}header{align-items:flex-start;flex-direction:column}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.card{padding:13px}section{padding:13px}table{min-width:700px}}
 </style>
 </head>
 <body>
@@ -49,16 +58,17 @@ th{color:#9aa8ba;font-weight:600}
  <div class="card"><div class="muted">Finalizadas</div><div class="value" id="finished">—</div></div>
  <div class="card"><div class="muted">Fallidas</div><div class="value" id="failed">—</div></div>
 </div>
-<section><h2>Servidores registrados</h2><table><thead><tr><th>Identificación</th><th>Sesión</th><th>IP observada</th><th>País</th><th>Sistema operativo</th><th>Primera presentación</th><th>Última actividad</th></tr></thead><tbody id="servers"><tr><td colspan="7" class="muted">Sin datos</td></tr></tbody></table></section>
-<section><h2>Tareas pendientes</h2><table><thead><tr><th>Identificación</th><th>Módulo</th><th>Creada</th></tr></thead><tbody id="pending-list"></tbody></table></section>
-<section><h2>Tareas en ejecución</h2><table><thead><tr><th>Identificación</th><th>Módulo</th><th>Servidor</th><th>Actualizada</th></tr></thead><tbody id="executing-list"></tbody></table></section>
-<section><h2>Tareas finalizadas</h2><table><thead><tr><th>Identificación</th><th>Módulo</th><th>Servidor</th><th>Finalizada</th></tr></thead><tbody id="finished-list"></tbody></table></section>
-<section><h2>Tareas fallidas</h2><table><thead><tr><th>Identificación</th><th>Módulo</th><th>Error</th></tr></thead><tbody id="failed-list"></tbody></table></section>
+<section><h2>Servidores registrados</h2><div class="table-wrap"><table><thead><tr><th>Identificación</th><th>Sesión</th><th>IP observada</th><th>País</th><th>Sistema operativo</th><th>Primera presentación</th><th>Última actividad</th></tr></thead><tbody id="servers"><tr><td colspan="7" class="muted">Sin datos</td></tr></tbody></table></div><div class="table-note" id="servers-note"></div></section>
+<section><h2>Tareas pendientes</h2><div class="table-wrap"><table><thead><tr><th>Identificación</th><th>Módulo</th><th>Creada</th></tr></thead><tbody id="pending-list"></tbody></table></div><div class="table-note" id="pending-note"></div></section>
+<section><h2>Tareas en ejecución</h2><div class="table-wrap"><table><thead><tr><th>Identificación</th><th>Módulo</th><th>Servidor</th><th>Actualizada</th></tr></thead><tbody id="executing-list"></tbody></table></div><div class="table-note" id="executing-note"></div></section>
+<section><h2>Tareas finalizadas</h2><div class="table-wrap"><table><thead><tr><th>Identificación</th><th>Módulo</th><th>Servidor</th><th>Finalizada</th></tr></thead><tbody id="finished-list"></tbody></table></div><div class="table-note" id="finished-note"></div></section>
+<section><h2>Tareas fallidas</h2><div class="table-wrap"><table><thead><tr><th>Identificación</th><th>Módulo</th><th>Error</th></tr></thead><tbody id="failed-list"></tbody></table></div><div class="table-note" id="failed-note"></div></section>
 <script>
 const el=id=>document.getElementById(id);
 const esc=value=>String(value??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const date=value=>value?new Date(value).toLocaleString():"—";
-function rows(id,items,render,columns){el(id).innerHTML=items.length?items.map(render).join(""):`<tr><td colspan="${columns}" class="muted">Sin registros</td></tr>`;}
+const flagFromCode=code=>{if(!/^[A-Z]{2}$/.test(code||""))return "";return String.fromCodePoint(...[...code].map(ch=>0x1F1E6+ch.charCodeAt(0)-65));};
+function rows(id,items,render,columns){const shown=items.slice(0,30);el(id).innerHTML=shown.length?shown.map(render).join(""):`<tr><td colspan="${columns}" class="empty">Sin registros</td></tr>`;const note=el(id.replace("-list","-note"));if(note)note.textContent=items.length>30?`Mostrando 30 de ${items.length} registros.`:items.length?`${items.length} registro(s)`:"";}
 async function refresh(){
  try{
   const response=await fetch("/api/overview",{cache:"no-store"});
@@ -66,13 +76,13 @@ async function refresh(){
   if(!response.ok)throw new Error(data.error||"Error consultando BMC-O");
   for(const key of ["registered","available"])el(key).textContent=data.servers[key];
   for(const key of ["pending","executing","finished","failed"])el(key).textContent=data.tasks[key];
-  rows("servers",data.servers.items,s=>`<tr><td>${esc(s.server_identification)}</td><td><span class="pill ${s.session_active?"active":"inactive"}">${s.session_active?"Activa":"Inactiva"}</span></td><td>${esc(s.observed_ip)}</td><td>${s.country_code?`${esc(s.country_flag||"")} ${esc(s.country_name||s.country_code)}`:"—"}</td><td>${esc([s.os_name,s.os_release].filter(Boolean).join(" ")||"No reportado")}</td><td>${esc(date(s.first_seen))}</td><td>${esc(date(s.last_seen))}</td></tr>`,7);
+  rows("servers",data.servers.items,s=>`<tr><td>${esc(s.server_identification)}</td><td><span class="pill ${s.session_active?"active":"inactive"}">${s.session_active?"Activa":"Inactiva"}</span></td><td>${esc(s.observed_ip)}</td><td>${s.country_code?`${esc(s.country_flag||flagFromCode(s.country_code))} ${esc(s.country_name||s.country_code)}`:"—"}</td><td>${esc([s.os_name,s.os_release].filter(Boolean).join(" ")||"No reportado")}</td><td>${esc(date(s.first_seen))}</td><td>${esc(date(s.last_seen))}</td></tr>`,7);
   const tasks=data.tasks.items;
   const mod=t=>esc(t.module_identification)+"@"+esc(t.module_version);
-  rows("pending-list",tasks.filter(t=>t.status==="PENDING"),t=>`<tr><td>${esc(t.task_identification)}</td><td>${mod(t)}</td><td>${esc(date(t.created_at))}</td></tr>`,3);
-  rows("executing-list",tasks.filter(t=>t.status==="EXECUTING"),t=>`<tr><td>${esc(t.task_identification)}</td><td>${mod(t)}</td><td>${esc(t.assigned_to)}</td><td>${esc(date(t.updated_at))}</td></tr>`,4);
-  rows("finished-list",tasks.filter(t=>t.status==="FINISHED"),t=>`<tr><td>${esc(t.task_identification)}</td><td>${mod(t)}</td><td>${esc(t.assigned_to)}</td><td>${esc(date(t.updated_at))}</td></tr>`,4);
-  rows("failed-list",tasks.filter(t=>t.status==="FAILED"),t=>`<tr><td>${esc(t.task_identification)}</td><td>${mod(t)}</td><td>${esc(t.error)}</td></tr>`,3);
+  rows("pending-list",tasks.filter(t=>t.status==="PENDING").sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))),t=>`<tr><td>${esc(t.task_identification)}</td><td>${mod(t)}</td><td>${esc(date(t.created_at))}</td></tr>`,3);
+  rows("executing-list",tasks.filter(t=>t.status==="EXECUTING").sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at))),t=>`<tr><td>${esc(t.task_identification)}</td><td>${mod(t)}</td><td>${esc(t.assigned_to)}</td><td>${esc(date(t.updated_at))}</td></tr>`,4);
+  rows("finished-list",tasks.filter(t=>t.status==="FINISHED").sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at))),t=>`<tr><td>${esc(t.task_identification)}</td><td>${mod(t)}</td><td>${esc(t.assigned_to)}</td><td>${esc(date(t.updated_at))}</td></tr>`,4);
+  rows("failed-list",tasks.filter(t=>t.status==="FAILED").sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at))),t=>`<tr><td>${esc(t.task_identification)}</td><td>${mod(t)}</td><td>${esc(t.error)}</td></tr>`,3);
   el("status").textContent="Actualizado: "+new Date().toLocaleTimeString();
  }catch(error){el("status").innerHTML='<span class="error">'+esc(error.message)+'</span>';}
 }
