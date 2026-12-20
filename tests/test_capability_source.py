@@ -67,6 +67,15 @@ class ExampleModule(ModuleContract):
         "parameters": {parameters if parameters is not None else PARAMETERS_SCHEMA!r},
         "results": {results if results is not None else RESULTS_SCHEMA!r},
     }}
+
+    def execute(self, parameters):
+        return parameters
+
+    def verify_parameters(self, parameters):
+        return True
+
+    def verify_results(self, results):
+        return True
 """
 
 
