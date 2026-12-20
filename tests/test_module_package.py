@@ -30,6 +30,15 @@ class SampleModule(ModuleContract):
         "parameters": _SCHEMA.to_dict(),
         "results": _SCHEMA.to_dict(),
     }
+
+    def execute(self, parameters):
+        return parameters
+
+    def verify_parameters(self, parameters):
+        return True
+
+    def verify_results(self, results):
+        return True
 ''',
                 encoding="utf-8",
             )
