@@ -68,7 +68,7 @@ const el=id=>document.getElementById(id);
 const esc=value=>String(value??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const date=value=>value?new Date(value).toLocaleString():"—";
 const flagFromCode=code=>{if(!/^[A-Z]{2}$/.test(code||""))return "";return String.fromCodePoint(...[...code].map(ch=>0x1F1E6+ch.charCodeAt(0)-65));};
-function rows(id,items,render,columns){const shown=items.slice(0,30);el(id).innerHTML=shown.length?shown.map(render).join(""):`<tr><td colspan="${columns}" class="empty">Sin registros</td></tr>`;const note=el(id.replace("-list","-note"));if(note)note.textContent=items.length>30?`Mostrando 30 de ${items.length} registros.`:items.length?`${items.length} registro(s)`:"";}
+function rows(id,items,render,columns){const shown=items.slice(0,30);el(id).innerHTML=shown.length?shown.map(render).join(""):`<tr><td colspan="${columns}" class="empty">Sin registros</td></tr>`;const note=el(id==="servers"?"servers-note":id.replace("-list","-note"));if(note)note.textContent=items.length>30?`Mostrando 30 de ${items.length} registros.`:items.length?`${items.length} registro(s)`:"";}
 async function refresh(){
  try{
   const response=await fetch("/api/overview",{cache:"no-store"});
