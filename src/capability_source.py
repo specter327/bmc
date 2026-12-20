@@ -341,10 +341,19 @@ class CapabilitySource:
 
         try:
             for source_path in sorted(self.repository_path.rglob("*.py")):
-                if "__pycache__" in source_path.parts or source_path.name == "__init__.py":
+                if "__pycache__" in source_path.parts:
                     continue
 
-                imported_module = self._import_module(source_path, newly_loaded)
+                if source_path.name == "__init__.py":
+                    # A package initializer is the public interface of a module
+                    # package. The repository root initializer is infrastructure,
+                    # not a capability candidate.
+                    if source_path.parent == self.repository_path:
+                        continue
+                    package_name = self._ensure_package(source_path.parent, newly_loaded)
+                    imported_module = sys.modules[package_name]
+                else:
+                    imported_module = self._import_module(source_path, newly_loaded)
                 for module_class in vars(imported_module).values():
                     if not isinstance(module_class, type):
                         continue
