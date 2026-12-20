@@ -146,7 +146,7 @@ def country_for_ip(address):
         flag = "".join(chr(0x1F1E6 + ord(char) - ord("A")) for char in code)
         return code, name, flag
     except Exception as exc:
-        print(f"[BMC-O] IPinfo country lookup failed for {address}: {exc}")
+        print(f"[BMC-O] IPinfo country lookup failed for {address} ({type(exc).__name__}).")
         return None, None, None
 
 
