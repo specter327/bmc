@@ -547,4 +547,4 @@ export BMC_TRUSTED_PROXIES=127.0.0.1/32,::1/128
 python3 bmc_o.py
 ```
 
-La base MMDB no se incluye en el repositorio. Su obtención, licencia, actualización y mantenimiento corresponden al operador.
+La base MMDB no se incluye en el repositorio. Su obtención, licencia, actualización y mantenimiento corresponden al operador. Si la ruta no existe o la base no puede abrirse, BMC-O emite una advertencia, deshabilita únicamente la resolución de país y continúa su ejecución normal.
