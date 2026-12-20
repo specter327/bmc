@@ -347,19 +347,26 @@ class CapabilitySource:
                 if source_path.name == "__init__.py":
                     # A package initializer is the public interface of a module
                     # package. The repository root initializer is infrastructure,
-                    # not a capability candidate.
+                    # not a capability candidate. Nested helper files are imported
+                    # by the package interface and are not separate modules.
                     if source_path.parent == self.repository_path:
                         continue
                     package_name = self._ensure_package(source_path.parent, newly_loaded)
                     imported_module = sys.modules[package_name]
-                else:
+                elif source_path.parent == self.repository_path:
+                    # Retain support for standalone modules at repository root.
                     imported_module = self._import_module(source_path, newly_loaded)
+                else:
+                    continue
                 for module_class in vars(imported_module).values():
                     if not isinstance(module_class, type):
                         continue
                     # Ignore classes imported from helper modules; only inspect
                     # classes actually defined by the file currently discovered.
-                    if module_class.__module__ != imported_module.__name__:
+                    if (
+                        source_path.name != "__init__.py"
+                        and module_class.__module__ != imported_module.__name__
+                    ):
                         continue
                     if not self._is_module_contract(module_class):
                         continue
