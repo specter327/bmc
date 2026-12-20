@@ -84,6 +84,65 @@ La interfaz Web podrá exponerse a través de Internet cuando el despliegue lo r
 
 La CLI no replica las funciones administrativas de Web. Las operaciones de administración se realizan mediante la API, principalmente a través de la interfaz Web.
 
+### 3.3 Composición de servicios de BMC-O
+
+La composición de BMC-O reutilizará como base la arquitectura y los patrones de implementación de Atlas, perteneciente al ecosistema T-Shell. La reutilización se realizará por componentes y contratos: los servicios genéricos podrán incorporarse directamente cuando sus dependencias y configuración sean compatibles; los que dependan de contratos propios de Atlas deberán adaptarse. La similitud arquitectónica no implica compatibilidad automática ni que copiar archivos sea suficiente.
+
+#### Servicios fundamentales reutilizables
+
+La base de BMC-O podrá reutilizar o adaptar los servicios de infraestructura y composición que Atlas ya organiza:
+
+| Servicio | Responsabilidad general |
+|---|---|
+| `App` | Composición y construcción de la aplicación. |
+| `ASGIServer` | Servidor HTTP/ASGI que aloja la API de aplicación y sus routers. |
+| `Core` | Núcleo y contexto de ejecución de la aplicación. |
+| `Deployment` | Preparación e instalación de recursos del despliegue. |
+| `Instance` | Gestión del estado y los recursos asociados a una instancia. |
+| `Interfaces` | Integración y selección de interfaces externas standalone. |
+| `Lifecycle` | Coordinación de `deploy`, `operate` y `retract`. |
+| `Logging` | Configuración e infraestructura de registro. |
+| `Persistence` | Mecanismos generales de persistencia de ejecución y datos. |
+| `Services` | Composición, dependencias y ciclo de vida de servicios. |
+| `Storage` | Preparación y administración del almacenamiento. |
+
+Esta lista identifica áreas reutilizables de Atlas/T-Shell, no una declaración de que todos esos servicios ya estén integrados en BMC. Antes de incorporarlos se deben conservar sus contratos, dependencias, orden de inicialización y responsabilidades originales, adaptando únicamente los puntos de integración que BMC requiera.
+
+#### Servicios funcionales propios de BMC-O
+
+La lógica específica de orquestación se distribuirá entre servicios funcionales diferenciados:
+
+| Servicio | Responsabilidad |
+|---|---|
+| `KnowledgeSourceService` | Acceso al conocimiento persistente de BMC: entidades, tareas, campañas, estados, progreso, resultados y auditoría. |
+| `CapabilitySourceService` | Administración del repositorio local de módulos y del catálogo de capacidades y contratos. |
+| `TaskOrchestratorService` | Gestión del ciclo de vida y coordinación de tareas y campañas. |
+| `ServerOrchestratorService` | Gestión de los servidores BMC-S, sus sesiones y su relación operativa con BMC-O. |
+
+Estos servicios pertenecen a la composición de BMC-O y mantienen límites funcionales separados. No deben confundirse con los servicios genéricos de infraestructura reutilizados de Atlas.
+
+#### API y montaje en ASGIServer
+
+Cada servicio funcional que exponga operaciones HTTP proporciona su propio router/API conforme al contrato de la aplicación. El ASGIServer de BMC-O es el servidor común: durante la composición y preparación de la aplicación, los routers de los servicios se incorporan a la API raíz y se sirven desde ese único ASGIServer.
+
+Por tanto:
+
+- `KnowledgeSourceService` y `CapabilitySourceService` son servicios de la aplicación, no servidores HTTP independientes.
+- Cada uno conserva su límite funcional y su router/API.
+- El montaje de routers se realiza explícitamente durante la preparación de la aplicación; registrar un servicio en la plataforma no implica por sí solo que sus rutas queden expuestas.
+- El ASGIServer gestiona transporte HTTP/ASGI y ciclo de vida del servidor, pero no absorbe la lógica de KnowledgeSource ni CapabilitySource.
+- Los consumidores acceden mediante la API de aplicación; las interfaces no invocan directamente los servicios funcionales.
+
+#### Ubicación de las fuentes en el MVP
+
+Durante el MVP, `CapabilitySource` será un repositorio administrado localmente por BMC-O y formará parte de su composición como `CapabilitySourceService`. No se desplegará como un proceso, servidor o dispositivo independiente. Su API/router se montará en el ASGIServer de BMC-O.
+
+`KnowledgeSourceService` también formará parte de la composición de BMC-O y expondrá su API mediante el mismo ASGIServer. La persistencia de KnowledgeSource se apoya en PostgreSQL, que constituye el almacenamiento de datos y no otro orquestador ni un servidor BMC adicional.
+
+Esta composición lógica no significa que todo el almacenamiento resida en memoria o dentro del proceso: el repositorio de módulos de CapabilitySource es local a la instalación de BMC-O, mientras que KnowledgeSource conserva su backend PostgreSQL según su configuración.
+
+La posibilidad de separar o compartir estos servicios entre varias instancias BMC-O pertenece a una evolución futura y no modifica la topología ni los requisitos del MVP.
+
 ## 4. BMC-S — BMC Server
 
 ### 4.1 Orientación operativa
