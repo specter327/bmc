@@ -87,6 +87,39 @@ def configure_geoip():
         raise RuntimeError(f"Could not load GeoIP database {database!r}: {exc}") from exc
 
 
+def observed_client_ip(handler):
+    """Resolve the peer IP, honoring X-Forwarded-For only from configured proxies."""
+    peer_text = handler.client_address[0]
+    try:
+        peer = ipaddress.ip_address(peer_text)
+    except ValueError:
+        return peer_text
+    trusted = []
+    for item in os.environ.get("BMC_TRUSTED_PROXIES", "").split(","):
+        item = item.strip()
+        if not item:
+            continue
+        try:
+            trusted.append(ipaddress.ip_network(item, strict=False))
+        except ValueError:
+            print(f"[BMC-O] Ignoring invalid trusted proxy network: {item}")
+    if not any(peer in network for network in trusted):
+        return str(peer)
+    forwarded = handler.headers.get("X-Forwarded-For", "")
+    candidates = []
+    for value in forwarded.split(","):
+        try:
+            candidates.append(ipaddress.ip_address(value.strip()))
+        except ValueError:
+            continue
+    # Proxies append their observed peer to X-Forwarded-For. Walk from the
+    # nearest proxy toward the client and select the first untrusted address.
+    for candidate in reversed(candidates):
+        if not any(candidate in network for network in trusted):
+            return str(candidate)
+    return str(peer)
+
+
 def country_for_ip(address):
     """Return country metadata only for globally routable IPs."""
     if GEOIP_READER is None:
@@ -230,7 +263,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(os_release, str) or not os_release.strip() or len(os_release) > 150:
                     return self.send_json(400, {"error": "valid os_release required"})
                 server_id = server_id.strip()[:200]
-                observed_ip = self.client_address[0]
+                observed_ip = observed_client_ip(self)
                 country_code, country_name, country_flag = country_for_ip(observed_ip)
                 now = utc_now()
                 with LOCK:
