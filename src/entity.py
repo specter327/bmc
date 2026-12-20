@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 import json
 import typing
+from uuid import UUID
 from uuid6 import uuid7
 
 
@@ -25,14 +26,38 @@ def _require_string(data: dict, key: str, *, default: typing.Optional[str] = Non
 
 @dataclass(frozen=True)
 class Identity:
+    """Logical UUIDv7 identity and, when provisioned, an Ed25519 public key.
+
+    The public key is represented as its externally agreed textual encoding.
+    Key generation, private-key storage and signature verification are outside
+    this data model and remain part of the identity subsystem design.
+    """
     logical_identification: str
+    cryptographic_public_key: typing.Optional[str] = None
+
+    def __post_init__(self) -> None:
+        try:
+            parsed = UUID(self.logical_identification)
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise ValueError("logical_identification must be a UUIDv7") from exc
+        if parsed.version != 7:
+            raise ValueError("logical_identification must be a UUIDv7")
+        if self.cryptographic_public_key is not None:
+            if not isinstance(self.cryptographic_public_key, str) or not self.cryptographic_public_key.strip():
+                raise ValueError("cryptographic_public_key must be a non-empty string when provided")
 
     @classmethod
-    def create(cls) -> "Identity":
-        return cls(logical_identification=str(uuid7()))
+    def create(cls, cryptographic_public_key: typing.Optional[str] = None) -> "Identity":
+        return cls(
+            logical_identification=str(uuid7()),
+            cryptographic_public_key=cryptographic_public_key,
+        )
 
     def to_dict(self) -> dict:
-        return {"logical_identification": self.logical_identification}
+        return {
+            "logical_identification": self.logical_identification,
+            "cryptographic_public_key": self.cryptographic_public_key,
+        }
 
     def to_json(self) -> str:
         return json.dumps(self.to_dict(), ensure_ascii=False)
@@ -42,9 +67,11 @@ class Identity:
         if not isinstance(data, dict):
             return None
         value = data.get("logical_identification")
-        if not isinstance(value, str) or not value.strip():
+        public_key = data.get("cryptographic_public_key")
+        try:
+            return cls(logical_identification=value, cryptographic_public_key=public_key)
+        except (ValueError, TypeError):
             return None
-        return cls(logical_identification=value)
 
     @classmethod
     def from_json(cls, data: str) -> typing.Optional["Identity"]:
@@ -189,34 +216,26 @@ class Role(str, Enum):
     SERVER = "SERVER"
 
 
+@dataclass(frozen=True)
 class Entity:
-    def __init__(
-        self,
-        identity: typing.Optional[Identity] = None,
-        role: typing.Optional[Role] = None,
-        profile: typing.Optional[Profile] = None,
-    ) -> None:
-        self._identity = identity
-        self._role = role
-        self._profile = profile
+    """A BMC entity; identity, profile and role are all mandatory."""
+    identity: Identity
+    profile: Profile
+    role: Role
 
-    @property
-    def identity(self) -> typing.Optional[Identity]:
-        return self._identity
-
-    @property
-    def role(self) -> typing.Optional[Role]:
-        return self._role
-
-    @property
-    def profile(self) -> typing.Optional[Profile]:
-        return self._profile
+    def __post_init__(self) -> None:
+        if not isinstance(self.identity, Identity):
+            raise ValueError("entity identity is required and must be an Identity")
+        if not isinstance(self.profile, Profile):
+            raise ValueError("entity profile is required and must be a Profile")
+        if not isinstance(self.role, Role):
+            raise ValueError("entity role must be Role.ORCHESTRATOR or Role.SERVER")
 
     def to_dict(self) -> dict:
         return {
-            "identity": self._identity.to_dict() if self._identity else None,
-            "role": self._role.value if self._role else None,
-            "profile": self._profile.to_dict() if self._profile else None,
+            "identity": self.identity.to_dict(),
+            "role": self.role.value,
+            "profile": self.profile.to_dict(),
         }
 
     def to_json(self) -> str:
@@ -225,22 +244,16 @@ class Entity:
     @classmethod
     def from_dict(cls, data: dict) -> "Entity":
         data = _require_mapping(data, "entity")
-        identity_data = data.get("identity")
-        profile_data = data.get("profile")
-        role_data = data.get("role")
-
-        identity = None
-        if identity_data is not None:
-            identity = Identity.from_dict(identity_data)
+        try:
+            identity = Identity.from_dict(data["identity"])
             if identity is None:
                 raise ValueError("identity is invalid")
-
-        try:
-            role = Role(role_data) if role_data is not None else None
+            role = Role(data["role"])
+            profile = Profile.from_dict(data["profile"])
+        except KeyError as exc:
+            raise ValueError(f"entity is missing required field: {exc.args[0]}") from exc
         except (ValueError, TypeError) as exc:
-            raise ValueError("role is unsupported") from exc
-
-        profile = Profile.from_dict(profile_data) if profile_data is not None else None
+            raise ValueError(f"entity contains an invalid field: {exc}") from exc
         return cls(identity=identity, role=role, profile=profile)
 
     @classmethod
