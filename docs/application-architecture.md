@@ -133,12 +133,12 @@ No debe contener la implementación funcional de `deploy`, `operate` o `retract`
 Ejemplos de invocación:
 
 ```sh
-./bmc-o --help
-./bmc-o --deploy
-./bmc-o --operate
-./bmc-o --retract
-./bmc-o --interface-cli
-./bmc-o --interface-webgui
+./bmc-o.py --help
+./bmc-o.py --deploy
+./bmc-o.py --operate
+./bmc-o.py --retract
+./bmc-o.py --interface-cli
+./bmc-o.py --interface-webgui
 
 ./bmc-s --help
 ./bmc-s --deploy
@@ -175,6 +175,61 @@ Un proceso puede iniciarse para ejecutar una operación de despliegue o repliegu
 Representa el estado de una instancia concreta de la aplicación: su identidad, configuración, recursos asociados y condición operativa.
 
 La instancia debe poder distinguirse de la definición del software y del proceso que la ejecuta.
+
+### 6.5 Ciclo de vida operativo de BMC-O
+
+La experiencia de administración de BMC-O seguirá el contrato de ciclo de vida de Atlas, de T-Shell. El operador interactúa con un único ejecutable y tres operaciones explícitas:
+
+```sh
+./bmc-o.py --deploy
+./bmc-o.py --operate
+./bmc-o.py --retract
+```
+
+Estas operaciones representan el ciclo de vida del software instalado, no simples alias para iniciar o detener el proceso.
+
+#### Deploy — instalación del despliegue
+
+`./bmc-o.py --deploy`
+
+Prepara e instala los recursos necesarios para que BMC-O pueda operar. Esto incluye sus mecanismos de almacenamiento y los mecanismos de persistencia de ejecución que permitan mantener BMC-O como servicio administrado por el sistema operativo.
+
+La operación debe:
+- preparar la estructura y los recursos propios de la instalación;
+- instalar o configurar los mecanismos de persistencia de ejecución;
+- dejar la instalación en condiciones de ser operada;
+- finalizar después de completar el despliegue, sin mantener la instancia operativa en primer plano.
+
+Deploy no equivale a operar BMC-O ni a iniciar permanentemente su API.
+
+#### Operate — operación de una instalación existente
+
+`./bmc-o.py --operate`
+
+Carga y valida una instalación previamente desplegada e inicia la instancia operativa de BMC-O. Durante esta operación se inicializan sus servicios y se inicia su ASGIServer; al quedar operativo, la API de aplicación de BMC-O estará disponible para sus consumidores autorizados.
+
+Operate mantiene el proceso en ejecución mientras la instancia presta sus servicios. No debe crear una instalación nueva ni reinstalar los recursos de persistencia en cada inicio. La operación presupone que Deploy ya se realizó correctamente.
+
+#### Retract — retirada del despliegue
+
+`./bmc-o.py --retract`
+
+Retira los recursos instalados por el ciclo de despliegue de BMC-O, incluidos los mecanismos de persistencia de ejecución, los recursos de despliegue y la estructura de almacenamiento que pertenezca a la instalación.
+
+Retract no es equivalente a detener el proceso. Si BMC-O está operando, primero debe producirse una detención ordenada de la instancia; después se retira el despliegue. La operación debe limitarse a recursos propiedad de BMC-O y no eliminar datos externos ni recursos compartidos que no pertenezcan a su instalación.
+
+#### Separación de responsabilidades y comportamiento
+
+- El **Entrypoint** interpreta los parámetros y transfiere el control al **Launcher**.
+- El **Launcher** compone la aplicación y delega la operación seleccionada en el mecanismo de ciclo de vida.
+- El servicio de ciclo de vida coordina los participantes específicos de instalación, despliegue y persistencia.
+- Los servicios ordinarios de BMC-O mantienen su ciclo de vida de proceso (`start`/`stop`); no necesitan implementar individualmente `deploy`, `operate` o `retract`.
+- La instalación de persistencia de ejecución pertenece al ciclo de vida del software. El inicio y detención de los servicios en memoria pertenecen al ciclo de vida del proceso.
+- `--deploy`, `--operate` y `--retract` son modos mutuamente excluyentes.
+- Un despliegue fallido debe revertir únicamente los recursos creados por esa invocación y preservar los recursos preexistentes.
+- `--retract` es una operación destructiva y no debe realizar una reversión automática que reconstruya el despliegue retirado.
+
+La composición concreta de los participantes de almacenamiento, despliegue y persistencia, así como los detalles del mecanismo de servicio del sistema operativo, se definirán durante la implementación. El contrato externo de uso permanece el indicado por los tres comandos anteriores.
 
 ### 6.4 Instancia operativa e instancias no propietarias
 
