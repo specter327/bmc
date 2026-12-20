@@ -8,12 +8,12 @@ from urllib.request import Request, urlopen
 
 BMC_O = "http://127.0.0.1:12221"
 MODULE_IDENTIFICATION = "01a26964-892f-7be8-b532-3d64f20b6ad7"
-MODULE_VERSION = 1
+MODULE_VERSION = 2
 PARAMETERS = {
-    "protocol": "HTTP",
-    "address": "10.202.154.93",
-    "port": 8080,
-    "resource": "/api/v1/instance/status",
+    "protocol": "HTTPS",
+    "address": "unexpelled-naissant-meta.ngrok-free.dev",
+    "port": 443,
+    "resource": "/api/v1/health",
 }
 
 
