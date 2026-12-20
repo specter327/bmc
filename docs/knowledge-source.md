@@ -70,6 +70,20 @@ La implementación actual de `KnowledgeSource` proporciona:
 
 ## Configuración
 
+KnowledgeSource se configura mediante los siguientes parámetros de conexión:
+
+| Parámetro | Tipo / restricción | Descripción |
+|---|---|---|
+| `address` | IPv4, IPv6 o nombre DNS | Dirección del servidor de base de datos. |
+| `port` | Entero entre 1 y 65535 | Puerto TCP del servicio de base de datos. |
+| `username` | Cadena | Usuario de conexión. |
+| `password` | Cadena | Contraseña del usuario de conexión. |
+| `database` | Cadena; valor previsto: `bmc` | Nombre de la base de datos. |
+
+El servidor de base de datos podrá desplegarse localmente, en el mismo dispositivo que BMC-O, o remotamente, en otro dispositivo accesible desde BMC-O. La ubicación local o remota no cambia el contrato de configuración: se indican la dirección y el puerto correspondientes.
+
+En la práctica, KnowledgeSource utilizará **PostgreSQL**. El nombre de base de datos previsto es `bmc`.
+
 La conexión usa PostgreSQL y el driver Psycopg 3. Los valores se leen mediante `KnowledgeSourceConfig.from_env()`:
 
 | Variable | Descripción |
