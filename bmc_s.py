@@ -23,7 +23,7 @@ MAX_HEADER = 16 * 1024
 
 
 def request_json(base_url, path, payload=None, timeout=10):
-    """Send one bounded HTTP request over a direct TCP socket (no proxy handling)."""
+    """Send one bounded HTTP(S) request over a direct TCP socket."""
     method = "POST" if payload is not None else "GET"
     parsed = urlsplit(base_url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
@@ -185,7 +185,7 @@ def _worker(worker_id, base_url, capability, args, stop_event):
                     parameters = task.get("parameters")
                     if not capability.validate_parameters(parameters):
                         raise ValueError(
-                            "Claimed task parameters do not match GetModule@1 DataValue contract; "
+                            "Claimed task parameters do not match GetModule@2 DataValue contract; "
                             "recreate the task using the current create_task.py"
                         )
                     results = module.execute(parameters)
