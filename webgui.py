@@ -49,7 +49,7 @@ th{color:#9aa8ba;font-weight:600}
  <div class="card"><div class="muted">Finalizadas</div><div class="value" id="finished">—</div></div>
  <div class="card"><div class="muted">Fallidas</div><div class="value" id="failed">—</div></div>
 </div>
-<section><h2>Servidores registrados</h2><table><thead><tr><th>Identificación</th><th>Sesión</th><th>Primera presentación</th><th>Última actividad</th></tr></thead><tbody id="servers"><tr><td colspan="4" class="muted">Sin datos</td></tr></tbody></table></section>
+<section><h2>Servidores registrados</h2><table><thead><tr><th>Identificación</th><th>Sesión</th><th>IP observada</th><th>País</th><th>Sistema operativo</th><th>Primera presentación</th><th>Última actividad</th></tr></thead><tbody id="servers"><tr><td colspan="7" class="muted">Sin datos</td></tr></tbody></table></section>
 <section><h2>Tareas pendientes</h2><table><thead><tr><th>Identificación</th><th>Módulo</th><th>Creada</th></tr></thead><tbody id="pending-list"></tbody></table></section>
 <section><h2>Tareas en ejecución</h2><table><thead><tr><th>Identificación</th><th>Módulo</th><th>Servidor</th><th>Actualizada</th></tr></thead><tbody id="executing-list"></tbody></table></section>
 <section><h2>Tareas finalizadas</h2><table><thead><tr><th>Identificación</th><th>Módulo</th><th>Servidor</th><th>Finalizada</th></tr></thead><tbody id="finished-list"></tbody></table></section>
@@ -66,7 +66,7 @@ async function refresh(){
   if(!response.ok)throw new Error(data.error||"Error consultando BMC-O");
   for(const key of ["registered","available"])el(key).textContent=data.servers[key];
   for(const key of ["pending","executing","finished","failed"])el(key).textContent=data.tasks[key];
-  rows("servers",data.servers.items,s=>`<tr><td>${esc(s.server_identification)}</td><td><span class="pill ${s.session_active?"active":"inactive"}">${s.session_active?"Activa":"Inactiva"}</span></td><td>${esc(date(s.first_seen))}</td><td>${esc(date(s.last_seen))}</td></tr>`,4);
+  rows("servers",data.servers.items,s=>`<tr><td>${esc(s.server_identification)}</td><td><span class="pill ${s.session_active?"active":"inactive"}">${s.session_active?"Activa":"Inactiva"}</span></td><td>${esc(s.observed_ip)}</td><td>${s.country_code?`${esc(s.country_flag||"")} ${esc(s.country_name||s.country_code)}`:"—"}</td><td>${esc([s.os_name,s.os_release].filter(Boolean).join(" ")||"No reportado")}</td><td>${esc(date(s.first_seen))}</td><td>${esc(date(s.last_seen))}</td></tr>`,7);
   const tasks=data.tasks.items;
   const mod=t=>esc(t.module_identification)+"@"+esc(t.module_version);
   rows("pending-list",tasks.filter(t=>t.status==="PENDING"),t=>`<tr><td>${esc(t.task_identification)}</td><td>${mod(t)}</td><td>${esc(date(t.created_at))}</td></tr>`,3);
