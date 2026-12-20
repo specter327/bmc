@@ -47,7 +47,7 @@ Abre `http://127.0.0.1:12222` en el navegador del mismo computador. La interfaz 
 
 El registro básico de actividad se alimenta de las solicitudes de reclamación. Para compartir explícitamente IP observada y sistema operativo, inicia BMC-S con la opción `--register`; BMC-O obtiene la IP de la conexión y BMC-S declara el sistema operativo. El país solo se determina si el operador configura una base GeoIP local. Una sesión se muestra activa mientras exista actividad observada durante los últimos 45 segundos. Tanto las tareas como el registro de servidores permanecen en memoria y se pierden al reiniciar BMC-O.
 
-Para habilitar la bandera de país, instala las dependencias y configura `BMC_GEOIP_COUNTRY_DB` con la ruta a una base de datos MaxMind GeoLite2 Country (`.mmdb`) obtenida por el operador. No se consulta ningún servicio GeoIP externo. Sin esa base, la interfaz muestra la IP y el sistema operativo, pero no una bandera.
+Para habilitar la bandera de país, instala las dependencias y configura `BMC_GEOIP_COUNTRY_DB` con la ruta a una base de datos MaxMind GeoLite2 Country (`.mmdb`) obtenida por el operador. No se consulta ningún servicio GeoIP externo. Sin esa base, la interfaz muestra la IP y el sistema operativo, pero no una bandera. Si la ruta no existe o la base no puede abrirse, BMC-O registra una advertencia y continúa funcionando sin geolocalización.
 
 Si BMC-O recibe conexiones mediante un proxy local (por ejemplo, un túnel ngrok), configura `BMC_TRUSTED_PROXIES` con la red exacta del proxy para que BMC-O pueda interpretar `X-Forwarded-For`. Para un proxy local en loopback: `BMC_TRUSTED_PROXIES=127.0.0.1/32,::1/128`. No confíes en cabeceras reenviadas de proxies que no controles.
 
