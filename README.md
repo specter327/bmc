@@ -35,6 +35,18 @@ La matriz de compatibilidad del proyecto está definida en [docs/compatibility.m
 
 La composición prevista de BMC-O y BMC-S, sus interfaces, parámetros de ejecución y ciclos de vida se documentan en [docs/application-architecture.md](docs/application-architecture.md).
 
+## WebGUI administrativa de BMC-O
+
+Con BMC-O en ejecución, inicia el servidor WebGUI en otra terminal:
+
+```sh
+python3 webgui.py
+```
+
+Abre `http://127.0.0.1:12222` en el navegador del mismo computador. La interfaz consulta la API administrativa local de BMC-O y actualiza el panel cada tres segundos. BMC-O genera un token efímero al arrancar; el backend WebGUI lo utiliza localmente y no lo entrega al navegador. La WebGUI escucha únicamente en loopback.
+
+El registro de servidores se alimenta de las solicitudes de reclamación de BMC-S. Una sesión se muestra activa mientras exista actividad observada durante los últimos 45 segundos. Tanto las tareas como el registro de servidores permanecen en memoria y se pierden al reiniciar BMC-O.
+
 ## Conexión de prueba entre dispositivos
 
 La primera prueba utiliza una dirección fija para BMC-O sobre USB tethering. BMC-O escucha en `0.0.0.0:12221` y BMC-S apunta a `http://10.202.154.93:12221`. BMC-S reclama y ejecuta tareas compatibles mediante los módulos instalados localmente. BMC-O valida, registra y asigna tareas, pero no ejecuta módulos. Consulta [docs/discovery.md](docs/discovery.md) para el flujo de prueba GetModule.
