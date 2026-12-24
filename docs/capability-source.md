@@ -202,4 +202,4 @@ La importación dinámica ejecuta código: los módulos deben proceder de fuente
 
 ## Compatibilidad multiplataforma
 
-CapabilitySource tiene como objetivos Windows, GNU/Linux y macOS. Esto incluye el descubrimiento dinámico mediante `importlib`, la resolución de paquetes y rutas del repositorio, y la integración de su servicio/API en BMC-O. La matriz normativa y el estado de verificación por sistema operativo se mantienen en [compatibility.md](compatibility.md).
+CapabilitySource tiene como objetivos Windows, GNU/Linux, macOS y Termux. Termux requiere validación manual en un entorno real; consulta [compatibility.md](compatibility.md). Esto incluye el descubrimiento dinámico mediante `importlib`, la resolución de paquetes y rutas del repositorio, y la integración de su servicio/API en BMC-O. La matriz normativa y el estado de verificación por sistema operativo se mantienen en [compatibility.md](compatibility.md).
