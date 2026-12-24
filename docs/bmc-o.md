@@ -97,3 +97,8 @@ python -m pytest -q
 ```
 
 Las pruebas nuevas de BMC-O verifican la composición de servicios, las rutas de consulta y el comportamiento no destructivo de deploy/retract. No sustituyen todavía las pruebas end-to-end de BMC-O/BMC-S.
+
+
+## Compatibilidad multiplataforma
+
+BMC-O tiene como objetivos de compatibilidad Windows, GNU/Linux y macOS. La implementación y sus dependencias deben poder instalarse y ejecutarse en los tres sistemas operativos. La matriz normativa y el estado de verificación se mantienen en [compatibility.md](compatibility.md); GitHub Actions ejecuta la suite en runners nativos de cada plataforma.
