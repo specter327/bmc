@@ -177,3 +177,8 @@ Los modelos Python actuales se encuentran en:
 `Campaign` contiene objetos Task individuales. Al añadir una tarea a una campaña, el modelo establece su identificador de correlación; no permite vincular una tarea que ya pertenece a otra campaña ni duplicar una tarea dentro de la misma lista.
 
 Estos modelos definen el dominio serializable, no la implementación de persistencia. La persistencia PostgreSQL de tareas y campañas sigue pendiente.
+
+
+## Compatibilidad multiplataforma
+
+El código BMC que implementa KnowledgeSource, incluida su integración con Psycopg y PostgreSQL, tiene como objetivos Windows, GNU/Linux y macOS. La matriz normativa y el estado de verificación por sistema operativo se mantienen en [compatibility.md](compatibility.md). La compatibilidad del software cliente no debe confundirse con la plataforma en que se despliega el servidor PostgreSQL.
