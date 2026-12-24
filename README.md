@@ -7,7 +7,7 @@ BMC es un proyecto de software modular con una arquitectura centralizada.
 ## Componentes
 
 - **BMC-O (Orchestrator):** componente de orquestación.
-- **BMC-S (Server):** componente servidor.
+- **BMC-S (Server):** componente cliente que atiende tareas compatibles.
 - **CapabilitySource:** repositorio autoritativo de módulos, artefactos y contratos `ModuleContract`, con API HTTP, autenticación y roles. BMC-O administra; BMC-S consulta y descarga. Consulta [docs/capability-source.md](docs/capability-source.md).
 - **KnowledgeSource:** fuente persistente PostgreSQL del conocimiento de BMC. Solo BMC-O necesita conectarse; BMC-S no conoce ni utiliza directamente KnowledgeSource. Consulta [docs/knowledge-source.md](docs/knowledge-source.md).
 
@@ -25,11 +25,7 @@ El escenario de aceptación, el alcance y las exclusiones del MVP están definid
 
 ## Objetivo de compatibilidad
 
-La matriz de compatibilidad del proyecto está definida en [docs/compatibility.md](docs/compatibility.md).
-
-- **BMC-O:** GNU/Linux, distribución Ubuntu.
-- **BMC-S:** Windows, GNU/Linux, macOS y Termux.
-- **Estado actual de BMC-S:** Termux y GNU/Linux.
+BMC establece Windows, GNU/Linux y macOS como plataformas objetivo para BMC-S, BMC-O, KnowledgeSource y CapabilitySource. Esta matriz no implica que todas las plataformas ya estén verificadas. Consulta [docs/compatibility.md](docs/compatibility.md) para el alcance normativo y los resultados de CI.
 
 ## Arquitectura de aplicación e interfaces
 
@@ -40,7 +36,7 @@ La composición prevista de BMC-O y BMC-S, sus interfaces, parámetros de ejecuc
 Con BMC-O en ejecución, inicia el servidor WebGUI en otra terminal:
 
 ```sh
-python3 webgui.py
+python webgui.py
 ```
 
 Abre `http://127.0.0.1:12222` en el navegador del mismo computador. La interfaz consulta la API administrativa local de BMC-O y actualiza el panel cada tres segundos. BMC-O genera un token efímero al arrancar; el backend WebGUI lo utiliza localmente y no lo entrega al navegador. La WebGUI escucha únicamente en loopback.
@@ -67,6 +63,10 @@ Configurar las variables `BMC_KNOWLEDGE_DB_HOST`, `BMC_KNOWLEDGE_DB_PORT`, `BMC_
 
 KnowledgeSource solo persiste perfiles y eventos que el llamador le entrega expresamente. No recolecta ni transmite datos automáticamente y no gestiona tareas. Detalles: [docs/knowledge-source.md](docs/knowledge-source.md).
 
-## Privacidad de red (planteamiento hipotético)\n\nLa posible evaluación de Tor como tecnología de privacidad de transporte se documenta en [docs/tor-network.md](docs/tor-network.md). Es una propuesta hipotética, no forma parte del MVP ni representa una decisión de implementación.\n\n## Ecosistemas independientes
+## Privacidad de red (planteamiento hipotético)
+
+La posible evaluación de Tor como tecnología de privacidad de transporte se documenta en [docs/tor-network.md](docs/tor-network.md). Es una propuesta hipotética, no forma parte del MVP ni representa una decisión de implementación.
+
+## Ecosistemas independientes
 
 Pueden existir múltiples ecosistemas BMC independientes. Cada operador administra su propio BMC-O, CapabilitySource y conjunto de instancias BMC-S, y distribuye a sus servidores el software, módulos, datos, archivos y paquetes de configuración necesarios. Un ecosistema no tiene relación ni confianza implícita con los demás. Consulta [docs/application-architecture.md](docs/application-architecture.md).
