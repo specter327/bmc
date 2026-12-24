@@ -17,7 +17,7 @@ La composición es deliberadamente pequeña. Los servicios `TaskOrchestratorServ
 
 ## Requisitos
 
-- Windows, GNU/Linux y macOS. GNU/Linux incluye distribuciones distintas de Ubuntu; Linux Mint es uno de los entornos de validación inicial.
+- Windows, GNU/Linux, macOS y Termux. Termux requiere validación manual en un entorno real; consulta [compatibility.md](compatibility.md). GNU/Linux incluye distribuciones distintas de Ubuntu; Linux Mint es uno de los entornos de validación inicial.
 - Python 3.10 o posterior.
 - PostgreSQL es necesario cuando se integre la persistencia de KnowledgeSource; no es necesario para iniciar esta base de aplicación.
 - Dependencias Python de `requirements.txt`, incluida la biblioteca T-Shell Core fijada a un commit concreto.
