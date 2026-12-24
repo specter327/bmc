@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
@@ -32,14 +33,20 @@ class CapabilitySourceService(ServiceBase):
     def API(self) -> APIRouter:
         return self._router
 
-    async def list_modules(self) -> list[dict[str, object]]:
-        return self.source.describe()
+    @staticmethod
+    def _public_description(module: Any) -> dict[str, Any]:
+        description = module.to_dict()
+        description.pop("source_path", None)
+        return description
 
-    async def get_module(self, module_identification: str) -> dict[str, object]:
+    async def list_modules(self) -> list[dict[str, Any]]:
+        return [self._public_description(module) for module in self.source.modules]
+
+    async def get_module(self, module_identification: str) -> dict[str, Any]:
         module = self.source.get(module_identification)
         if module is None:
             raise HTTPException(status_code=404, detail="Module not found.")
-        return module.to_dict()
+        return self._public_description(module)
 
     async def start(self) -> bool:
         self.source.load()

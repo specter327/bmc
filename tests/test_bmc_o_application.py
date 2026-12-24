@@ -34,9 +34,10 @@ def test_api_exposes_health_catalog_and_knowledge_status() -> None:
         "version": "0.1.0",
         "status": "ok",
     }
-    modules = client.get("/api/v1/capabilities/modules/").json()
+    modules = client.get("/api/v1/capabilities/modules").json()
     assert isinstance(modules, list)
-    assert any(item["module_name"] == "GetModule" for item in modules)
+    assert any(item["module_name"] == "HTTP GET" for item in modules)
+    assert all("source_path" not in item for item in modules)
 
     knowledge = client.get("/api/v1/knowledge-source").json()
     assert knowledge["backend"] == "PostgreSQL"

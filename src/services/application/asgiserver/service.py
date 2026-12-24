@@ -56,8 +56,10 @@ class ASGIServerService(ServiceBase):
         if not isinstance(router, APIRouter):
             raise TypeError("router must be a FastAPI APIRouter.")
         prefix = path.rstrip("/")
-        if not prefix.startswith("/") or prefix in self._mounted:
-            raise ValueError(f"Invalid or duplicate API prefix: {path!r}")
+        if path not in ("", "/") and not prefix.startswith("/"):
+            raise ValueError(f"Invalid API prefix: {path!r}")
+        if prefix in self._mounted:
+            raise ValueError(f"Duplicate API prefix: {path!r}")
         self._application.include_router(router, prefix=prefix)
         self._mounted.add(prefix)
 
