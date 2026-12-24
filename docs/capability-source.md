@@ -199,3 +199,7 @@ La implementación existente en `src/capability_source.py` descubre paquetes Pyt
 La arquitectura objetivo integra el cargador y la administración del repositorio en `CapabilitySourceService`, dentro de BMC-O, y expone sus operaciones a través del router de servicio montado en el ASGIServer de BMC-O. La API de servicio, la administración completa de artefactos y los mecanismos de autorización descritos en este documento no deben considerarse implementados solo por estar especificados.
 
 La importación dinámica ejecuta código: los módulos deben proceder de fuentes de confianza y ser incorporados explícitamente al repositorio administrado. La consulta o descarga de un artefacto no debe provocar por sí sola su ejecución. El directorio de módulos no es un sandbox y no debe aceptar código arbitrario de clientes o agentes.
+
+## Compatibilidad multiplataforma
+
+CapabilitySource tiene como objetivos Windows, GNU/Linux y macOS. Esto incluye el descubrimiento dinámico mediante `importlib`, la resolución de paquetes y rutas del repositorio, y la integración de su servicio/API en BMC-O. La matriz normativa y el estado de verificación por sistema operativo se mantienen en [compatibility.md](compatibility.md).
