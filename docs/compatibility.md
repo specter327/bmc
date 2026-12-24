@@ -4,38 +4,66 @@ Este documento establece el objetivo normativo de compatibilidad multiplataforma
 
 ## Matriz de plataformas objetivo
 
-| Componente | Windows | GNU/Linux | macOS |
-|---|:---:|:---:|:---:|
-| BMC-S (cliente) | Sí | Sí | Sí |
-| BMC-O (servidor/orquestador) | Sí | Sí | Sí |
-| KnowledgeSource | Sí | Sí | Sí |
-| CapabilitySource | Sí | Sí | Sí |
+| Componente | Windows | GNU/Linux | macOS | Termux |
+|---|:---:|:---:|:---:|:---:|
+| BMC-S (cliente) | Sí | Sí | Sí | Sí |
+| BMC-O (servidor/orquestador) | Sí | Sí | Sí | Sí |
+| KnowledgeSource | Sí | Sí | Sí | Sí |
+| CapabilitySource | Sí | Sí | Sí | Sí |
 
-Los tres sistemas operativos son objetivos de compatibilidad equivalentes para todos los componentes enumerados. GNU/Linux no queda restringido a Ubuntu.
+Las cuatro plataformas son objetivos de compatibilidad para todos los componentes enumerados. GNU/Linux no queda restringido a Ubuntu. Termux se considera un entorno Android basado en Linux con particularidades propias; su inclusión no implica equivalencia de entorno con una distribución GNU/Linux de escritorio.
 
-KnowledgeSource incluye el software BMC que implementa el acceso a PostgreSQL. La compatibilidad del cliente Psycopg y del código BMC debe probarse en los tres sistemas; el servidor PostgreSQL puede desplegarse local o remotamente y su propia matriz de sistemas operativos no queda definida por esta tabla.
+KnowledgeSource incluye el software BMC que implementa el acceso a PostgreSQL. La compatibilidad del cliente Psycopg y del código BMC debe probarse en cada plataforma objetivo; el servidor PostgreSQL puede desplegarse local o remotamente y su propia matriz de sistemas operativos no queda definida por esta tabla.
 
 ## Objetivo y estado verificado
 
 La inclusión de una plataforma en la matriz establece un objetivo de ingeniería, no una afirmación de que el software ya funcione o haya sido validado allí.
 
-- **Objetivo:** Windows, GNU/Linux y macOS para BMC-S, BMC-O, KnowledgeSource y CapabilitySource.
+- **Objetivo:** Windows, GNU/Linux, macOS y Termux para BMC-S, BMC-O, KnowledgeSource y CapabilitySource.
 - **Estado verificado:** debe determinarse mediante ejecuciones de pruebas registradas por plataforma. No se debe inferir a partir de pruebas realizadas en otro sistema operativo.
-- **Termux:** deja de formar parte de la matriz normativa de plataformas objetivo. Su funcionamiento previo o experimental no constituye garantía de compatibilidad futura.
+- **Termux:** forma parte de la matriz normativa, pero no dispone de un runner oficial hospedado por GitHub Actions en este proyecto. Su validación se realizará manualmente en un dispositivo/entorno Termux y los resultados se registrarán por separado.
 
-Una plataforma solo podrá declararse verificada cuando la suite correspondiente haya finalizado correctamente en un runner o entorno nativo de ese sistema operativo. Los resultados deben poder consultarse en GitHub Actions.
+Una plataforma solo podrá declararse verificada cuando la suite correspondiente haya finalizado correctamente en un entorno representativo de esa plataforma. Para Windows, GNU/Linux y macOS, los resultados se obtendrán de los runners nativos de GitHub Actions. Para Termux, el resultado debe proceder de una ejecución manual real y acompañarse de la versión de Android/Termux, Python, dependencias y salida de las pruebas.
 
 ## Ejecución automatizada de pruebas
 
 GitHub Actions ejecutará la suite de pruebas en runners hospedados de Windows, Ubuntu (GNU/Linux) y macOS ante cada `push` y `pull_request`. La matriz se ejecutará de forma independiente por sistema operativo para que un fallo no oculte los resultados de los demás.
 
+Termux no se simulará mediante un runner Linux convencional: las diferencias de Android, Bionic, almacenamiento y entorno de paquetes requieren validación en Termux real. Por tanto, Termux queda fuera de la matriz automatizada, no fuera de los objetivos de compatibilidad.
+
 La automatización valida el código y las dependencias instalables en cada runner. No sustituye pruebas de integración que requieran servicios externos, credenciales, hardware o condiciones de despliegue específicas. Esas pruebas deben identificarse por separado.
+
+## Validación manual en Termux
+
+Desde la raíz del repositorio, en Termux:
+
+```bash
+pkg update
+pkg install python git
+git clone https://github.com/specter327/bmc.git
+cd bmc
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m compileall -q bmc-o.py bmc_o.py bmc_s.py create_task.py webgui.py launcher.py src tests
+python -m pytest -q
+```
+
+Si se prueba una rama de desarrollo, cambiar a esa rama antes de instalar dependencias y ejecutar pruebas. Registrar junto con el resultado:
+
+- Modelo/dispositivo y versión de Android.
+- Versión de Termux.
+- `python --version` y `python -m pip --version`.
+- Commit probado (`git rev-parse HEAD`).
+- Salida completa de instalación, compilación y `pytest`.
+- Pruebas omitidas y motivo, si las hubiera.
+
+El conjunto de pruebas debe poder ejecutarse sin exigir privilegios root ni servicios externos no declarados. Los requisitos específicos de plataforma deben documentarse y no ocultarse mediante skips generales.
 
 ## Reglas de compatibilidad
 
 - El código compartido no debe asumir rutas, separadores, permisos, señales, procesos, interfaces de red o comandos exclusivos de un sistema operativo.
 - Las diferencias inevitables deben encapsularse detrás de adaptadores y documentarse.
-- Las dependencias declaradas deben poder instalarse en las tres plataformas objetivo.
+- Las dependencias declaradas deben poder instalarse en las cuatro plataformas objetivo o documentar claramente cualquier limitación real.
 - Las pruebas deben evitar depender de estado global, rutas absolutas específicas de una máquina o servicios no declarados.
 - Cuando una capacidad o dato no pueda soportarse u obtenerse en un entorno, debe indicarse explícitamente como no disponible o utilizar el valor `UNKNOWN` cuando corresponda al modelo de datos; no se deben inventar valores ni asumir capacidades.
 
