@@ -181,4 +181,4 @@ Estos modelos definen el dominio serializable, no la implementación de persiste
 
 ## Compatibilidad multiplataforma
 
-El código BMC que implementa KnowledgeSource, incluida su integración con Psycopg y PostgreSQL, tiene como objetivos Windows, GNU/Linux y macOS. La matriz normativa y el estado de verificación por sistema operativo se mantienen en [compatibility.md](compatibility.md). La compatibilidad del software cliente no debe confundirse con la plataforma en que se despliega el servidor PostgreSQL.
+El código BMC que implementa KnowledgeSource, incluida su integración con Psycopg y PostgreSQL, tiene como objetivos Windows, GNU/Linux, macOS y Termux. Termux requiere validación manual en un entorno real; consulta [compatibility.md](compatibility.md). La compatibilidad del software cliente no debe confundirse con la plataforma en que se despliega el servidor PostgreSQL.
