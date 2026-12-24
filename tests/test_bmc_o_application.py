@@ -43,6 +43,22 @@ def test_api_exposes_health_catalog_and_knowledge_status() -> None:
     assert knowledge["backend"] == "PostgreSQL"
     assert "tasks" in knowledge["not_yet_persisted"]
 
+    # Task creation/claim/finish routes are intentionally not part of this
+    # architecture-foundation increment.
+    assert client.get("/api/v1/tasks").status_code == 404
+
+
+def test_services_platform_starts_and_stops_the_asgi_host() -> None:
+    async def scenario() -> None:
+        app = create_app(address="127.0.0.1", port=0)
+        assert await app.services.start(autostart=True)
+        server = app.services.require("asgi-server")
+        assert server.is_running
+        assert await app.services.stop()
+        assert not server.is_running
+
+    asyncio.run(scenario())
+
 
 def test_deploy_and_retract_preserve_unmanaged_data(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("BMC_O_HOME", str(tmp_path / "bmc-o"))
