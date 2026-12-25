@@ -13,11 +13,11 @@ La primera entrega de esta transición establece:
 - `KnowledgeSourceService`, adaptador inicial del backend PostgreSQL ya existente.
 - Un único ASGIServer que monta los routers de los servicios bajo `/api/v1`.
 
-La composición es deliberadamente pequeña. Los servicios `TaskOrchestratorService` y `ServerOrchestratorService` todavía no están implementados en esta entrega. Tampoco se han migrado los endpoints de creación, reclamación y finalización de tareas del prototipo monolítico. Por tanto, esta entrega es la base arquitectónica ejecutable de BMC-O, no todavía el MVP funcional completo de orquestación.
+La composición incluye `TaskOrchestratorService`, que valida y persiste definiciones de tareas/campañas sin despachar ni ejecutar trabajos, y `ServerOrchestratorService`, que consulta perfiles de servidores persistidos. No implementa reclamación, asignación ni ejecución remota. La persistencia de resultados de ejecución y progreso sigue pendiente.
 
 ## Requisitos
 
-- Windows, GNU/Linux, macOS y Termux. Termux requiere validación manual en un entorno real; consulta [compatibility.md](compatibility.md). GNU/Linux incluye distribuciones distintas de Ubuntu; Linux Mint es uno de los entornos de validación inicial.
+- Windows, GNU/Linux y macOS. Termux no es plataforma objetivo de BMC-O; consulta [compatibility.md](compatibility.md). GNU/Linux incluye distribuciones distintas de Ubuntu; Linux Mint es uno de los entornos de validación inicial.
 - Python 3.10 o posterior.
 - PostgreSQL es necesario cuando se integre la persistencia de KnowledgeSource; no es necesario para iniciar esta base de aplicación.
 - Dependencias Python de `requirements.txt`, incluida la biblioteca T-Shell Core fijada a un commit concreto.
@@ -74,9 +74,9 @@ El servidor HTTP es único. Los servicios funcionales aportan routers; no inicia
 - `GET /api/v1/services`: inventario y estado de los servicios.
 - `GET /api/v1/capabilities/modules`: catálogo autoritativo de módulos cargados.
 - `GET /api/v1/capabilities/modules/{module_identification}`: descripción de un módulo.
-- `GET /api/v1/knowledge-source`: estado del adaptador KnowledgeSource y alcance de persistencia implementado.
+- `GET /api/v1/knowledge-source`: estado del adaptador KnowledgeSource y alcance de persistencia implementado.\n- `GET /api/v1/tasks` y `GET /api/v1/tasks/{task_id}`: consulta de registros de tareas.\n- `POST /api/v1/tasks`: valida y persiste una definición de tarea.\n- `GET /api/v1/campaigns` y `GET /api/v1/campaigns/{campaign_id}`: consulta de campañas.\n- `POST /api/v1/campaigns`: crea y persiste una campaña vacía.\n- `GET /api/v1/servers` y `GET /api/v1/servers/{server_id}`: consulta perfiles de entidades con rol `SERVER` persistidos explícitamente.
 
-Los endpoints de esta primera entrega son de consulta. El ASGIServer escucha en todas las interfaces por defecto; restringe `BMC_O_HOST` a loopback cuando no necesites acceso desde otros dispositivos. No se incorpora autenticación en esta fase.
+Los endpoints de inventario son de consulta. Las operaciones de tareas y campañas solo administran metadatos persistentes; no asignan ni ejecutan trabajos. El ASGIServer escucha en todas las interfaces por defecto; restringe `BMC_O_HOST` a loopback cuando no necesites acceso desde otros dispositivos. No se incorpora autenticación en esta fase.
 
 ## KnowledgeSource
 
