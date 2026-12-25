@@ -27,7 +27,7 @@ Una plataforma solo podrá declararse verificada cuando la suite correspondiente
 
 ## Ejecución automatizada de pruebas
 
-GitHub Actions ejecutará la suite de pruebas en runners hospedados de Windows, Ubuntu (GNU/Linux) y macOS ante cada `push` y `pull_request`. La matriz se ejecutará de forma independiente por sistema operativo para que un fallo no oculte los resultados de los demás.
+GitHub Actions ejecutará la suite de pruebas en runners hospedados de Windows, Ubuntu (GNU/Linux) y macOS ante cada `push` y `pull_request`. La matriz se ejecutará de forma independiente por sistema operativo para que un fallo no oculte los resultados de los demás. La dependencia T-Shell Core es privada: el repositorio BMC debe tener configurado el secreto `T_SHELL_CORE_DEPLOY_KEY` con una clave SSH de solo lectura autorizada en ese repositorio. Sin ese secreto, la instalación de dependencias en CI fallará.
 
 Termux no se simulará mediante un runner Linux convencional: las diferencias de Android, Bionic, almacenamiento y entorno de paquetes requieren validación real de BMC-S en Termux. BMC-O, KnowledgeSource y CapabilitySource no tienen Termux como plataforma objetivo.
 
