@@ -18,6 +18,8 @@ def test_application_composes_expected_services() -> None:
         "services",
         "capability-source",
         "knowledge-source",
+        "task-orchestrator",
+        "server-orchestrator",
         "asgi-server",
     }
 
@@ -41,11 +43,11 @@ def test_api_exposes_health_catalog_and_knowledge_status() -> None:
 
     knowledge = client.get("/api/v1/knowledge-source").json()
     assert knowledge["backend"] == "PostgreSQL"
-    assert "tasks" in knowledge["not_yet_persisted"]
-
-    # Task creation/claim/finish routes are intentionally not part of this
-    # architecture-foundation increment.
-    assert client.get("/api/v1/tasks").status_code == 404
+    assert "tasks" in knowledge["implemented_persistence"]
+    assert "campaigns" in knowledge["implemented_persistence"]
+    assert client.get("/api/v1/tasks").status_code == 503
+    assert client.get("/api/v1/campaigns").status_code == 503
+    assert client.get("/api/v1/servers").status_code == 503
 
 
 def test_services_platform_starts_and_stops_the_asgi_host() -> None:
