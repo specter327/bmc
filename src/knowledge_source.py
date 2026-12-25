@@ -133,6 +133,28 @@ class KnowledgeSource:
             CREATE INDEX IF NOT EXISTS bmc_audit_events_created_at_idx
             ON bmc_audit_events (created_at DESC)
             """,
+            """
+            CREATE TABLE IF NOT EXISTS bmc_tasks (
+                task_id TEXT PRIMARY KEY,
+                campaign_id TEXT NULL,
+                status TEXT NOT NULL,
+                document JSONB NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """,
+            """
+            CREATE INDEX IF NOT EXISTS bmc_tasks_campaign_id_idx
+            ON bmc_tasks (campaign_id)
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS bmc_campaigns (
+                campaign_id TEXT PRIMARY KEY,
+                document JSONB NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """,
         )
         try:
             with self._connection() as connection:
@@ -222,3 +244,141 @@ class KnowledgeSource:
                     )
         except Exception as exc:
             raise KnowledgeSourceError("Could not append audit event") from exc
+
+
+    def save_task(self, task: Any) -> None:
+        """Persist a task document supplied explicitly by BMC-O."""
+        from src.types import Task
+
+        if not isinstance(task, Task):
+            raise ValueError("task must be a Task instance")
+        document = self._json(task.to_dict(), "task")
+        try:
+            with self._connection() as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        INSERT INTO bmc_tasks (task_id, campaign_id, status, document)
+                        VALUES (%s, %s, %s, %s::jsonb)
+                        ON CONFLICT (task_id) DO UPDATE SET
+                            campaign_id = EXCLUDED.campaign_id,
+                            status = EXCLUDED.status,
+                            document = EXCLUDED.document,
+                            updated_at = CURRENT_TIMESTAMP
+                        """,
+                        (task.task_identification, task.campaign_identification,
+                         task.task_status.value, document),
+                    )
+        except Exception as exc:
+            raise KnowledgeSourceError("Could not persist task") from exc
+
+    def get_task(self, task_id: str) -> Optional[dict[str, Any]]:
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise ValueError("task_id must be a non-empty string")
+        try:
+            with self._connection() as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT document FROM bmc_tasks WHERE task_id = %s",
+                        (task_id,),
+                    )
+                    row = cursor.fetchone()
+            if row is None:
+                return None
+            document = row[0]
+            return json.loads(document) if isinstance(document, str) else document
+        except Exception as exc:
+            raise KnowledgeSourceError("Could not read task") from exc
+
+    def list_tasks(self, *, campaign_id: Optional[str] = None) -> list[dict[str, Any]]:
+        try:
+            with self._connection() as connection:
+                with connection.cursor() as cursor:
+                    if campaign_id is None:
+                        cursor.execute(
+                            "SELECT document FROM bmc_tasks ORDER BY created_at, task_id"
+                        )
+                    else:
+                        cursor.execute(
+                            "SELECT document FROM bmc_tasks WHERE campaign_id = %s "
+                            "ORDER BY created_at, task_id",
+                            (campaign_id,),
+                        )
+                    rows = cursor.fetchall()
+            return [
+                json.loads(row[0]) if isinstance(row[0], str) else row[0]
+                for row in rows
+            ]
+        except Exception as exc:
+            raise KnowledgeSourceError("Could not list tasks") from exc
+
+    def save_campaign(self, campaign: Any) -> None:
+        """Persist campaign metadata and its task documents in one transaction."""
+        from src.types import Campaign
+
+        if not isinstance(campaign, Campaign):
+            raise ValueError("campaign must be a Campaign instance")
+        document = self._json(campaign.to_dict(), "campaign")
+        try:
+            with self._connection() as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        INSERT INTO bmc_campaigns (campaign_id, document)
+                        VALUES (%s, %s::jsonb)
+                        ON CONFLICT (campaign_id) DO UPDATE SET
+                            document = EXCLUDED.document,
+                            updated_at = CURRENT_TIMESTAMP
+                        """,
+                        (campaign.campaign_identification, document),
+                    )
+                    for task in campaign.tasks:
+                        task_document = self._json(task.to_dict(), "task")
+                        cursor.execute(
+                            """
+                            INSERT INTO bmc_tasks (task_id, campaign_id, status, document)
+                            VALUES (%s, %s, %s, %s::jsonb)
+                            ON CONFLICT (task_id) DO UPDATE SET
+                                campaign_id = EXCLUDED.campaign_id,
+                                status = EXCLUDED.status,
+                                document = EXCLUDED.document,
+                                updated_at = CURRENT_TIMESTAMP
+                            """,
+                            (task.task_identification, campaign.campaign_identification,
+                             task.task_status.value, task_document),
+                        )
+        except Exception as exc:
+            raise KnowledgeSourceError("Could not persist campaign") from exc
+
+    def get_campaign(self, campaign_id: str) -> Optional[dict[str, Any]]:
+        if not isinstance(campaign_id, str) or not campaign_id.strip():
+            raise ValueError("campaign_id must be a non-empty string")
+        try:
+            with self._connection() as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT document FROM bmc_campaigns WHERE campaign_id = %s",
+                        (campaign_id,),
+                    )
+                    row = cursor.fetchone()
+            if row is None:
+                return None
+            document = row[0]
+            return json.loads(document) if isinstance(document, str) else document
+        except Exception as exc:
+            raise KnowledgeSourceError("Could not read campaign") from exc
+
+    def list_campaigns(self) -> list[dict[str, Any]]:
+        try:
+            with self._connection() as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT document FROM bmc_campaigns ORDER BY created_at, campaign_id"
+                    )
+                    rows = cursor.fetchall()
+            return [
+                json.loads(row[0]) if isinstance(row[0], str) else row[0]
+                for row in rows
+            ]
+        except Exception as exc:
+            raise KnowledgeSourceError("Could not list campaigns") from exc
