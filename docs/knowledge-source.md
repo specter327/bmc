@@ -122,7 +122,7 @@ export BMC_KNOWLEDGE_DB_PASSWORD="obtener-desde-un-gestor-de-secretos"
 - `bmc_entity_profiles`: identidad, rol, perfil JSONB y fecha de actualización.
 - `bmc_audit_events`: actor, acción, detalles JSONB y fecha de creación.
 
-El esquema de tareas y campañas todavía debe diseñarse e incorporarse. No se deben asumir tablas, columnas, relaciones ni métodos de persistencia para esos datos hasta que se definan e implementen.
+El esquema implementado incluye `bmc_tasks` y `bmc_campaigns`, con documentos JSONB y marcas temporales. Las operaciones de escritura de campañas y sus tareas asociadas se ejecutan en una misma transacción.
 
 La inicialización requiere permisos DDL. En despliegues administrados, debe ejecutarse durante una etapa de preparación con credenciales separadas; la cuenta de ejecución no necesita conservar privilegios DDL. Para `bmc_audit_events`, la cuenta usada por la aplicación debe limitarse a `INSERT` y, si necesita consultar auditoría, `SELECT`. No debe recibir `UPDATE`, `DELETE` ni permisos para alterar o eliminar la tabla. Esta restricción debe imponerse en PostgreSQL: la API de Python por sí sola no garantiza inmutabilidad frente a otros clientes con privilegios.
 
@@ -152,7 +152,7 @@ Cada operación abre una conexión independiente. Las consultas usan parámetros
 ## Separación de componentes
 
 - **CapabilitySource:** mantiene el catálogo autoritativo de capacidades y contratos a partir de módulos Python instalados y cargados dinámicamente. No ejecuta directamente las operaciones de los módulos ni administra tareas.
-- **KnowledgeSource:** proporciona persistencia duradera para perfiles, tareas, campañas, resultados y auditoría. El soporte implementado actualmente cubre perfiles y auditoría; las entidades del dominio de tareas y campañas están pendientes.
+- **KnowledgeSource:** proporciona persistencia duradera para perfiles, tareas, campañas, resultados y auditoría. El soporte implementado cubre perfiles, auditoría, registros de tareas y campañas; los resultados de ejecución y el progreso agregado siguen pendientes.
 - **BMC-O:** conserva la responsabilidad de orquestar tareas y campañas. Actualmente mantiene los datos operativos de tareas en memoria; deberá integrar KnowledgeSource para persistirlos.
 - **BMC-S:** participa en la atención y ejecución de tareas mediante los contratos de aplicación. No necesita conectarse a KnowledgeSource ni conocer su endpoint o credenciales. La persistencia central del conocimiento operativo corresponde a KnowledgeSource a través de BMC-O, no a un almacenamiento autónomo ni a una conexión directa desde BMC-S.
 
