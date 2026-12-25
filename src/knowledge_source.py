@@ -1,4 +1,4 @@
-"""PostgreSQL persistence for explicitly submitted entity profiles and audit events.
+"""PostgreSQL persistence for explicitly submitted entities, tasks, campaigns, and audit events.
 
 This component is a storage adapter only. It does not discover clients, collect
 profiles, transport telemetry, schedule work, or coordinate task execution.
