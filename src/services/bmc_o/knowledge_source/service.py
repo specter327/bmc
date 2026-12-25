@@ -31,6 +31,10 @@ class KnowledgeSourceService(ServiceBase):
     def configured(self) -> bool:
         return self._config is not None
 
+    @property
+    def source(self) -> KnowledgeSource | None:
+        return self._source
+
     async def status(self) -> dict[str, object]:
         return self.snapshot()
 
@@ -60,8 +64,10 @@ class KnowledgeSourceService(ServiceBase):
             "status": self.status.value,
             "configured": self.configured,
             "backend": "PostgreSQL",
-            "implemented_persistence": ["entity_profiles", "audit_events"],
-            "not_yet_persisted": ["tasks", "campaigns", "task_results", "task_progress"],
+            "implemented_persistence": [
+                "entity_profiles", "audit_events", "tasks", "campaigns"
+            ],
+            "not_yet_persisted": ["task_execution_results", "task_progress"],
             "configuration_error": self._configuration_error,
         }
 
