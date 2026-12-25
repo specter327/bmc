@@ -61,7 +61,7 @@ python -m pip install -r requirements.txt
 
 Configurar las variables `BMC_KNOWLEDGE_DB_HOST`, `BMC_KNOWLEDGE_DB_PORT`, `BMC_KNOWLEDGE_DB_USER`, `BMC_KNOWLEDGE_DB_NAME` y `BMC_KNOWLEDGE_DB_PASSWORD`. La conexión requiere TLS con validación de certificado. La contraseña debe inyectarse desde un gestor de secretos; no debe guardarse en el repositorio.
 
-KnowledgeSource solo persiste perfiles y eventos que el llamador le entrega expresamente. No recolecta ni transmite datos automáticamente y no gestiona tareas. Detalles: [docs/knowledge-source.md](docs/knowledge-source.md).
+KnowledgeSource persiste perfiles, eventos de auditoría y definiciones de tareas/campañas que BMC-O le entrega explícitamente. No recolecta ni transmite datos automáticamente. La ejecución, los resultados y el progreso agregado aún no forman parte de esta integración. Detalles: [docs/knowledge-source.md](docs/knowledge-source.md).
 
 ## Privacidad de red (planteamiento hipotético)
 
