@@ -74,7 +74,12 @@ El servidor HTTP es único. Los servicios funcionales aportan routers; no inicia
 - `GET /api/v1/services`: inventario y estado de los servicios.
 - `GET /api/v1/capabilities/modules`: catálogo autoritativo de módulos cargados.
 - `GET /api/v1/capabilities/modules/{module_identification}`: descripción de un módulo.
-- `GET /api/v1/knowledge-source`: estado del adaptador KnowledgeSource y alcance de persistencia implementado.\n- `GET /api/v1/tasks` y `GET /api/v1/tasks/{task_id}`: consulta de registros de tareas.\n- `POST /api/v1/tasks`: valida y persiste una definición de tarea.\n- `GET /api/v1/campaigns` y `GET /api/v1/campaigns/{campaign_id}`: consulta de campañas.\n- `POST /api/v1/campaigns`: crea y persiste una campaña vacía.\n- `GET /api/v1/servers` y `GET /api/v1/servers/{server_id}`: consulta perfiles de entidades con rol `SERVER` persistidos explícitamente.
+- `GET /api/v1/knowledge-source`: estado del adaptador KnowledgeSource y alcance de persistencia implementado.
+- `GET /api/v1/tasks` y `GET /api/v1/tasks/{task_id}`: consulta de registros de tareas.
+- `POST /api/v1/tasks`: valida y persiste una definición de tarea.
+- `GET /api/v1/campaigns` y `GET /api/v1/campaigns/{campaign_id}`: consulta de campañas.
+- `POST /api/v1/campaigns`: crea y persiste una campaña vacía.
+- `GET /api/v1/servers` y `GET /api/v1/servers/{server_id}`: consulta perfiles de entidades con rol `SERVER` persistidos explícitamente.
 
 Los endpoints de inventario son de consulta. Las operaciones de tareas y campañas solo administran metadatos persistentes; no asignan ni ejecutan trabajos. El ASGIServer escucha en todas las interfaces por defecto; restringe `BMC_O_HOST` a loopback cuando no necesites acceso desde otros dispositivos. No se incorpora autenticación en esta fase.
 
@@ -82,7 +87,7 @@ Los endpoints de inventario son de consulta. Las operaciones de tareas y campañ
 
 El adaptador reconoce la configuración por variables `BMC_KNOWLEDGE_DB_*` definida por `KnowledgeSourceConfig`. Esta entrega no inicializa automáticamente el esquema ni establece una conexión de base de datos durante el arranque.
 
-La implementación de KnowledgeSource existente persiste perfiles de Entity y eventos de auditoría. La persistencia de tareas, campañas, resultados y progreso aún no está implementada. El endpoint de estado declara esta diferencia explícitamente.
+KnowledgeSource persiste perfiles de Entity, eventos de auditoría, registros de tareas y campañas. Los resultados de ejecución y el progreso agregado aún no están implementados. El esquema debe inicializarse explícitamente con una cuenta que tenga privilegios DDL antes de utilizar las operaciones persistentes; BMC-O no ejecuta migraciones automáticamente durante el arranque.
 
 ## CapabilitySource
 
@@ -96,7 +101,7 @@ Ejecutar desde la raíz del repositorio:
 python -m pytest -q
 ```
 
-Las pruebas nuevas de BMC-O verifican la composición de servicios, las rutas de consulta y el comportamiento no destructivo de deploy/retract. No sustituyen todavía las pruebas end-to-end de BMC-O/BMC-S.
+Las pruebas de BMC-O verifican composición, límites de API, persistencia mediante dobles de prueba y comportamiento no destructivo de deploy/retract. No sustituyen todavía las pruebas end-to-end de BMC-O/BMC-S.
 
 
 ## Compatibilidad multiplataforma
