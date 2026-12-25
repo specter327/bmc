@@ -11,6 +11,8 @@ from src.services.application.services.service import ServicesService
 from src.services.bmc_o.api import build_api
 from src.services.bmc_o.capability_source.service import CapabilitySourceService
 from src.services.bmc_o.knowledge_source.service import KnowledgeSourceService
+from src.services.bmc_o.task_orchestrator.service import TaskOrchestratorService
+from src.services.bmc_o.server_orchestrator.service import ServerOrchestratorService
 
 
 class BMCApplication(App):
@@ -31,6 +33,8 @@ def create_app(*, address: str | None = None, port: int | None = None) -> BMCApp
             ServicesService,
             CapabilitySourceService,
             KnowledgeSourceService,
+            TaskOrchestratorService,
+            ServerOrchestratorService,
             ASGIServerService,
         ),
         interfaces=(),
