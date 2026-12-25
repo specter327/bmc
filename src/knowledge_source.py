@@ -382,3 +382,35 @@ class KnowledgeSource:
             ]
         except Exception as exc:
             raise KnowledgeSourceError("Could not list campaigns") from exc
+
+
+    def list_entity_profiles(self, *, role: Optional[str] = None) -> list[dict[str, Any]]:
+        """List explicitly persisted entity profiles, optionally filtered by role."""
+        try:
+            with self._connection() as connection:
+                with connection.cursor() as cursor:
+                    if role is None:
+                        cursor.execute(
+                            "SELECT entity_id, role, profile, updated_at "
+                            "FROM bmc_entity_profiles ORDER BY updated_at DESC, entity_id"
+                        )
+                    else:
+                        cursor.execute(
+                            "SELECT entity_id, role, profile, updated_at "
+                            "FROM bmc_entity_profiles WHERE role = %s "
+                            "ORDER BY updated_at DESC, entity_id",
+                            (role,),
+                        )
+                    rows = cursor.fetchall()
+            result = []
+            for row in rows:
+                profile = json.loads(row[2]) if isinstance(row[2], str) else row[2]
+                result.append({
+                    "entity_id": row[0],
+                    "role": row[1],
+                    "profile": profile,
+                    "updated_at": row[3],
+                })
+            return result
+        except Exception as exc:
+            raise KnowledgeSourceError("Could not list entity profiles") from exc
