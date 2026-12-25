@@ -46,7 +46,7 @@ Una Entity válida contiene obligatoriamente Identity, Profile y Role. El rol de
 - Eventos explícitos de auditoría relacionados con las operaciones de BMC.
 - Actor, acción, detalles y fecha de registro.
 
-Estas categorías describen el alcance de conocimiento que deberá persistirse. No establecen por sí mismas estados adicionales, firmas, identidades ni mecanismos de verificación como requisitos del MVP. Los modelos de dominio `Entity`, `Task` y `Campaign` están definidos en código. El diseño de las tablas PostgreSQL, las relaciones físicas y la API de persistencia se definirán por separado; este documento no anticipa una abstracción repository ni un esquema SQL todavía no diseñado.
+Estas categorías describen el alcance de conocimiento que deberá persistirse. No establecen por sí mismas estados adicionales, firmas, identidades ni mecanismos de verificación como requisitos del MVP. Los modelos de dominio `Entity`, `Task` y `Campaign` están definidos en código. El esquema PostgreSQL implementado se limita a las tablas documentadas en esta sección; no se introduce una abstracción repository.
 
 ## Relación con el almacenamiento en memoria de BMC-O
 
@@ -59,7 +59,7 @@ La evolución prevista es que BMC-O utilice KnowledgeSource para conservar las t
 - Las operaciones de creación y modificación de tareas y campañas deberán reflejarse en KnowledgeSource para que el registro duradero permanezca actualizado.
 - BMC-O seguirá siendo responsable de la lógica de orquestación; KnowledgeSource será responsable de la persistencia y consulta del conocimiento.
 
-La integración de KnowledgeSource con el flujo operativo de BMC-O todavía está pendiente. La existencia de la fuente y de su implementación actual no significa que las tareas y campañas ya estén persistidas.
+La integración inicial de KnowledgeSource con BMC-O permite persistir definiciones de tareas y campañas. La coordinación de ejecución y la persistencia de resultados/progreso siguen pendientes.
 
 ## Estado de implementación
 
@@ -73,7 +73,7 @@ La tabla de perfiles implementada conserva actualmente la identificación lógic
 - Conexión PostgreSQL mediante Psycopg 3 y configuración por variables de entorno.
 - Creación de las tablas `bmc_entity_profiles` y `bmc_audit_events`.
 
-**Todavía no implementa la persistencia de tareas, campañas, sus relaciones, parámetros, progreso ni resultados.** Tampoco está integrada en el flujo operativo de BMC-O/BMC-S. La ampliación del esquema y de la API de KnowledgeSource para cubrir ese dominio es trabajo pendiente.
+La persistencia de definiciones de tareas y campañas está implementada mediante documentos JSONB. La persistencia de resultados de ejecución y progreso agregado, así como su integración con un flujo de ejecución, sigue pendiente.
 
 ## Configuración
 
@@ -120,7 +120,7 @@ export BMC_KNOWLEDGE_DB_PASSWORD="obtener-desde-un-gestor-de-secretos"
 `initialize_schema()` crea, si no existen:
 
 - `bmc_entity_profiles`: identidad, rol, perfil JSONB y fecha de actualización.
-- `bmc_audit_events`: actor, acción, detalles JSONB y fecha de creación.
+- `bmc_audit_events`: actor, acción, detalles JSONB y fecha de creación.\n- `bmc_tasks`: identificación, campaña opcional, estado y documento JSONB de cada tarea.\n- `bmc_campaigns`: identificación y documento JSONB de cada campaña.
 
 El esquema implementado incluye `bmc_tasks` y `bmc_campaigns`, con documentos JSONB y marcas temporales. Las operaciones de escritura de campañas y sus tareas asociadas se ejecutan en una misma transacción.
 
@@ -153,7 +153,7 @@ Cada operación abre una conexión independiente. Las consultas usan parámetros
 
 - **CapabilitySource:** mantiene el catálogo autoritativo de capacidades y contratos a partir de módulos Python instalados y cargados dinámicamente. No ejecuta directamente las operaciones de los módulos ni administra tareas.
 - **KnowledgeSource:** proporciona persistencia duradera para perfiles, tareas, campañas, resultados y auditoría. El soporte implementado cubre perfiles, auditoría, registros de tareas y campañas; los resultados de ejecución y el progreso agregado siguen pendientes.
-- **BMC-O:** conserva la responsabilidad de orquestar tareas y campañas. Actualmente mantiene los datos operativos de tareas en memoria; deberá integrar KnowledgeSource para persistirlos.
+- **BMC-O:** conserva la responsabilidad de orquestar tareas y campañas. Utiliza KnowledgeSource para persistir definiciones de tareas y campañas; el estado de ejecución y los resultados requieren una integración posterior.
 - **BMC-S:** participa en la atención y ejecución de tareas mediante los contratos de aplicación. No necesita conectarse a KnowledgeSource ni conocer su endpoint o credenciales. La persistencia central del conocimiento operativo corresponde a KnowledgeSource a través de BMC-O, no a un almacenamiento autónomo ni a una conexión directa desde BMC-S.
 
 ## Privacidad y operación
@@ -176,9 +176,9 @@ Los modelos Python actuales se encuentran en:
 
 `Campaign` contiene objetos Task individuales. Al añadir una tarea a una campaña, el modelo establece su identificador de correlación; no permite vincular una tarea que ya pertenece a otra campaña ni duplicar una tarea dentro de la misma lista.
 
-Estos modelos definen el dominio serializable, no la implementación de persistencia. La persistencia PostgreSQL de tareas y campañas sigue pendiente.
+Estos modelos definen el dominio serializable, no la implementación de persistencia. La persistencia PostgreSQL de definiciones de tareas y campañas está implementada; los resultados y el progreso agregado siguen pendientes.
 
 
 ## Compatibilidad multiplataforma
 
-El código BMC que implementa KnowledgeSource, incluida su integración con Psycopg y PostgreSQL, tiene como objetivos Windows, GNU/Linux, macOS y Termux. Termux requiere validación manual en un entorno real; consulta [compatibility.md](compatibility.md). La compatibilidad del software cliente no debe confundirse con la plataforma en que se despliega el servidor PostgreSQL.
+El código BMC que implementa KnowledgeSource, incluida su integración con Psycopg y PostgreSQL, tiene como objetivos Windows, GNU/Linux y macOS. Termux es objetivo exclusivamente para BMC-S. Termux requiere validación manual en un entorno real; consulta [compatibility.md](compatibility.md). La compatibilidad del software cliente no debe confundirse con la plataforma en que se despliega el servidor PostgreSQL.
