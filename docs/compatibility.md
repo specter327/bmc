@@ -7,11 +7,11 @@ Este documento establece el objetivo normativo de compatibilidad multiplataforma
 | Componente | Windows | GNU/Linux | macOS | Termux |
 |---|:---:|:---:|:---:|:---:|
 | BMC-S (cliente) | Sí | Sí | Sí | Sí |
-| BMC-O (servidor/orquestador) | Sí | Sí | Sí | Sí |
-| KnowledgeSource | Sí | Sí | Sí | Sí |
-| CapabilitySource | Sí | Sí | Sí | Sí |
+| BMC-O (servidor/orquestador) | Sí | Sí | Sí | No |
+| KnowledgeSource | Sí | Sí | Sí | No |
+| CapabilitySource | Sí | Sí | Sí | No |
 
-Las cuatro plataformas son objetivos de compatibilidad para todos los componentes enumerados. GNU/Linux no queda restringido a Ubuntu. Termux se considera un entorno Android basado en Linux con particularidades propias; su inclusión no implica equivalencia de entorno con una distribución GNU/Linux de escritorio.
+Windows, GNU/Linux y macOS son objetivos para todos los componentes. Termux es objetivo exclusivamente para BMC-S. GNU/Linux no queda restringido a Ubuntu. Termux se considera un entorno Android basado en Linux con particularidades propias; su inclusión no implica equivalencia de entorno con una distribución GNU/Linux de escritorio.
 
 KnowledgeSource incluye el software BMC que implementa el acceso a PostgreSQL. La compatibilidad del cliente Psycopg y del código BMC debe probarse en cada plataforma objetivo; el servidor PostgreSQL puede desplegarse local o remotamente y su propia matriz de sistemas operativos no queda definida por esta tabla.
 
@@ -19,17 +19,17 @@ KnowledgeSource incluye el software BMC que implementa el acceso a PostgreSQL. L
 
 La inclusión de una plataforma en la matriz establece un objetivo de ingeniería, no una afirmación de que el software ya funcione o haya sido validado allí.
 
-- **Objetivo:** Windows, GNU/Linux, macOS y Termux para BMC-S, BMC-O, KnowledgeSource y CapabilitySource.
+- **Objetivo:** Windows, GNU/Linux y macOS para BMC-O, KnowledgeSource y CapabilitySource; Windows, GNU/Linux, macOS y Termux para BMC-S.
 - **Estado verificado:** debe determinarse mediante ejecuciones de pruebas registradas por plataforma. No se debe inferir a partir de pruebas realizadas en otro sistema operativo.
 - **Termux:** forma parte de la matriz normativa, pero no dispone de un runner oficial hospedado por GitHub Actions en este proyecto. Su validación se realizará manualmente en un dispositivo/entorno Termux y los resultados se registrarán por separado.
 
-Una plataforma solo podrá declararse verificada cuando la suite correspondiente haya finalizado correctamente en un entorno representativo de esa plataforma. Para Windows, GNU/Linux y macOS, los resultados se obtendrán de los runners nativos de GitHub Actions. Para Termux, el resultado debe proceder de una ejecución manual real y acompañarse de la versión de Android/Termux, Python, dependencias y salida de las pruebas.
+Una plataforma solo podrá declararse verificada cuando la suite correspondiente haya finalizado correctamente en un entorno representativo de esa plataforma. Para Windows, GNU/Linux y macOS, los resultados se obtendrán de los runners nativos de GitHub Actions. Para BMC-S en Termux, el resultado debe proceder de una ejecución manual real y acompañarse de la versión de Android/Termux, Python, dependencias y salida de las pruebas.
 
 ## Ejecución automatizada de pruebas
 
 GitHub Actions ejecutará la suite de pruebas en runners hospedados de Windows, Ubuntu (GNU/Linux) y macOS ante cada `push` y `pull_request`. La matriz se ejecutará de forma independiente por sistema operativo para que un fallo no oculte los resultados de los demás.
 
-Termux no se simulará mediante un runner Linux convencional: las diferencias de Android, Bionic, almacenamiento y entorno de paquetes requieren validación en Termux real. Por tanto, Termux queda fuera de la matriz automatizada, no fuera de los objetivos de compatibilidad.
+Termux no se simulará mediante un runner Linux convencional: las diferencias de Android, Bionic, almacenamiento y entorno de paquetes requieren validación real de BMC-S en Termux. BMC-O, KnowledgeSource y CapabilitySource no tienen Termux como plataforma objetivo.
 
 La automatización valida el código y las dependencias instalables en cada runner. No sustituye pruebas de integración que requieran servicios externos, credenciales, hardware o condiciones de despliegue específicas. Esas pruebas deben identificarse por separado.
 
@@ -63,7 +63,7 @@ El conjunto de pruebas debe poder ejecutarse sin exigir privilegios root ni serv
 
 - El código compartido no debe asumir rutas, separadores, permisos, señales, procesos, interfaces de red o comandos exclusivos de un sistema operativo.
 - Las diferencias inevitables deben encapsularse detrás de adaptadores y documentarse.
-- Las dependencias declaradas deben poder instalarse en las cuatro plataformas objetivo o documentar claramente cualquier limitación real.
+- Las dependencias declaradas deben poder instalarse en las plataformas objetivo de cada componente o documentar claramente cualquier limitación real.
 - Las pruebas deben evitar depender de estado global, rutas absolutas específicas de una máquina o servicios no declarados.
 - Cuando una capacidad o dato no pueda soportarse u obtenerse en un entorno, debe indicarse explícitamente como no disponible o utilizar el valor `UNKNOWN` cuando corresponda al modelo de datos; no se deben inventar valores ni asumir capacidades.
 
