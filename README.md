@@ -25,7 +25,7 @@ El escenario de aceptación, el alcance y las exclusiones del MVP están definid
 
 ## Objetivo de compatibilidad
 
-BMC establece Windows, GNU/Linux, macOS y Termux como plataformas objetivo para BMC-S, BMC-O, KnowledgeSource y CapabilitySource. Termux se valida manualmente porque no hay un runner oficial hospedado configurado para este proyecto. Esta matriz no implica que todas las plataformas ya estén verificadas. Consulta [docs/compatibility.md](docs/compatibility.md) para el alcance normativo y los resultados de CI.
+BMC establece Windows, GNU/Linux y macOS como plataformas objetivo para BMC-O, KnowledgeSource y CapabilitySource; BMC-S también tiene como objetivo Termux. Termux se valida manualmente porque no hay un runner oficial hospedado configurado para este proyecto. Esta matriz no implica que todas las plataformas ya estén verificadas. Consulta [docs/compatibility.md](docs/compatibility.md) para el alcance normativo y los resultados de CI.
 
 ## Arquitectura de aplicación e interfaces
 
