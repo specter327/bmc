@@ -21,7 +21,7 @@ La inclusión de una plataforma en la matriz establece un objetivo de ingenierí
 
 - **Objetivo:** Windows, GNU/Linux y macOS para BMC-O, KnowledgeSource y CapabilitySource; Windows, GNU/Linux, macOS y Termux para BMC-S.
 - **Estado verificado:** debe determinarse mediante ejecuciones de pruebas registradas por plataforma. No se debe inferir a partir de pruebas realizadas en otro sistema operativo.
-- **Termux:** forma parte de la matriz normativa, pero no dispone de un runner oficial hospedado por GitHub Actions en este proyecto. Su validación se realizará manualmente en un dispositivo/entorno Termux y los resultados se registrarán por separado.
+- **Termux:** es objetivo exclusivamente para BMC-S. No dispone de un runner oficial hospedado por GitHub Actions en este proyecto; BMC-S se valida manualmente en un dispositivo/entorno Termux.
 
 Una plataforma solo podrá declararse verificada cuando la suite correspondiente haya finalizado correctamente en un entorno representativo de esa plataforma. Para Windows, GNU/Linux y macOS, los resultados se obtendrán de los runners nativos de GitHub Actions. Para BMC-S en Termux, el resultado debe proceder de una ejecución manual real y acompañarse de la versión de Android/Termux, Python, dependencias y salida de las pruebas.
 
@@ -33,31 +33,32 @@ Termux no se simulará mediante un runner Linux convencional: las diferencias de
 
 La automatización valida el código y las dependencias instalables en cada runner. No sustituye pruebas de integración que requieran servicios externos, credenciales, hardware o condiciones de despliegue específicas. Esas pruebas deben identificarse por separado.
 
-## Validación manual en Termux
+## Validación manual de BMC-S en Termux
+
+La validación de Termux se limita al cliente BMC-S. No se deben instalar ni ejecutar BMC-O, KnowledgeSource o CapabilitySource como parte de esta comprobación.
 
 Desde la raíz del repositorio, en Termux:
 
 ```bash
 pkg update
 pkg install python git
-git clone https://github.com/specter327/bmc.git
-cd bmc
+python --version
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
-python -m compileall -q bmc-o.py bmc_o.py bmc_s.py create_task.py webgui.py launcher.py src tests
-python -m pytest -q
+python -m py_compile bmc_s.py
+python bmc_s.py --help
 ```
 
-Si se prueba una rama de desarrollo, cambiar a esa rama antes de instalar dependencias y ejecutar pruebas. Registrar junto con el resultado:
+Para una prueba funcional, configurar BMC-S contra un BMC-O de pruebas autorizado y ejecutar una instancia con parámetros conservadores. Registrar junto con el resultado:
 
 - Modelo/dispositivo y versión de Android.
 - Versión de Termux.
 - `python --version` y `python -m pip --version`.
 - Commit probado (`git rev-parse HEAD`).
-- Salida completa de instalación, compilación y `pytest`.
-- Pruebas omitidas y motivo, si las hubiera.
+- Salida completa de instalación, compilación y ayuda.
+- Resultado de la prueba funcional, errores y condiciones de red.
 
-El conjunto de pruebas debe poder ejecutarse sin exigir privilegios root ni servicios externos no declarados. Los requisitos específicos de plataforma deben documentarse y no ocultarse mediante skips generales.
+El conjunto de pruebas de BMC-S debe poder ejecutarse sin exigir privilegios root ni servicios externos no declarados. Las pruebas específicas de BMC-O, KnowledgeSource y CapabilitySource corresponden a Windows, GNU/Linux y macOS, no a Termux.
 
 ## Reglas de compatibilidad
 
