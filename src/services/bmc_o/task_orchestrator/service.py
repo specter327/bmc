@@ -51,22 +51,30 @@ class TaskOrchestratorService(ServiceBase):
             raise HTTPException(status_code=404, detail="Task not found.")
         return task
 
+    def _build_task(self, specification: Any, *, campaign_id: str | None = None) -> Task:
+        if not isinstance(specification, dict):
+            raise ValueError("each task specification must be an object")
+        try:
+            module_id = specification["module_identification"]
+            module_version = specification["module_version"]
+            parameters = specification["operation_parameters"]
+        except KeyError as error:
+            raise ValueError(f"task specification is missing {error.args[0]}") from error
+        if not isinstance(module_id, str) or type(module_version) is not int:
+            raise ValueError("module identification/version is invalid")
+        capability_service = self.services.require(
+            "capability-source", CapabilitySourceService
+        )
+        module = capability_service.source.get(module_id)
+        if module is None or module.module_version != module_version:
+            raise ValueError("exact module identification/version is unavailable")
+        if not module.validate_parameters(parameters):
+            raise ValueError("operation parameters do not satisfy the module contract")
+        return Task.create(module_id, module_version, parameters, campaign_id)
+
     async def create_task(self, payload: dict[str, Any]) -> dict[str, Any]:
         try:
-            module_id = payload["module_identification"]
-            module_version = payload["module_version"]
-            parameters = payload["operation_parameters"]
-            if not isinstance(module_id, str) or type(module_version) is not int:
-                raise ValueError("module identification/version is invalid")
-            capability_service = self.services.require(
-                "capability-source", CapabilitySourceService
-            )
-            module = capability_service.source.get(module_id)
-            if module is None or module.module_version != module_version:
-                raise ValueError("exact module identification/version is unavailable")
-            if not module.validate_parameters(parameters):
-                raise ValueError("operation parameters do not satisfy the module contract")
-            task = Task.create(module_id, module_version, parameters)
+            task = self._build_task(payload)
             self._knowledge().save_task(task)
             return task.to_dict()
         except (KeyError, TypeError, ValueError) as error:
@@ -82,13 +90,34 @@ class TaskOrchestratorService(ServiceBase):
         return campaign
 
     async def create_campaign(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=422, detail="Campaign payload must be an object.")
         name = payload.get("name")
         description = payload.get("description", "")
-        if not isinstance(name, str) or not name.strip() or not isinstance(description, str):
-            raise HTTPException(status_code=422, detail="Campaign name/description is invalid.")
-        campaign = Campaign.create(name, description)
-        self._knowledge().save_campaign(campaign)
-        return campaign.to_dict()
+        specifications = payload.get("tasks", [])
+        if (
+            not isinstance(name, str)
+            or not name.strip()
+            or not isinstance(description, str)
+            or not isinstance(specifications, list)
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Campaign name, description, or tasks are invalid.",
+            )
+        try:
+            campaign = Campaign.create(name, description)
+            for specification in specifications:
+                campaign.add_task(
+                    self._build_task(
+                        specification,
+                        campaign_id=campaign.campaign_identification,
+                    )
+                )
+            self._knowledge().save_campaign(campaign)
+            return campaign.to_dict()
+        except (KeyError, TypeError, ValueError) as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
 
     async def start(self) -> bool:
         self._set_status(ServiceStatus.ACTIVE)
