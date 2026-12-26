@@ -1,137 +1,109 @@
-# Aplicacion BMC-O
-## Procesos
+# BMC-O
 
-### Creacion de tarea
+## Estado de implementación
 
-Responde:
-1. ¿Que modulo?
-2. ¿Que parametros? - Respecto a lo que EL modulo solicita -
-3. Envia solicitud de creacion
+BMC-O está en transición desde el prototipo monolítico `bmc_o.py` hacia una aplicación compuesta sobre T-Shell Core. El nuevo punto de entrada es `bmc-o.py`.
 
-### Solicitud de creacion
+La primera entrega de esta transición establece:
 
-Solicitud:
-Source -> POST /create-task (JSON body) -> BMC-O -> TaskRegistry
+- Composición de aplicación mediante `TShellCore.app.App`.
+- Ciclo de vida de servicios administrado por `ServicesPlatform`.
+- Servicios fundamentales `CoreService`, `ServicesService` y `ASGIServerService`.
+- `CapabilitySourceService`, que carga el repositorio local `src/modules` mediante el CapabilitySource existente.
+- `KnowledgeSourceService`, adaptador inicial del backend PostgreSQL ya existente.
+- Un único ASGIServer que monta los routers de los servicios bajo `/api/v1`.
 
-Respuesta - 200:
-Source <- TaskIdentification <- BMC-O <- TaskRegistry
+La composición incluye `TaskOrchestratorService`, que valida y persiste definiciones de tareas/campañas sin despachar ni ejecutar trabajos, y `ServerOrchestratorService`, que consulta perfiles de servidores persistidos. No implementa reclamación, asignación ni ejecución remota. La persistencia de resultados de ejecución y progreso sigue pendiente.
 
-### Consulta de tareas
+## Requisitos
 
-Responde:
-1. ¿Que tareas hay disponibles?
+- Windows, GNU/Linux y macOS. Termux no es plataforma objetivo de BMC-O; consulta [compatibility.md](compatibility.md). GNU/Linux incluye distribuciones distintas de Ubuntu; Linux Mint es uno de los entornos de validación inicial.
+- Python 3.10 o posterior.
+- PostgreSQL es necesario cuando se integre la persistencia de KnowledgeSource; no es necesario para iniciar esta base de aplicación.
+- Dependencias Python de `requirements.txt`, incluida la biblioteca T-Shell Core fijada a un commit concreto.
 
-### Solicitud de tarea
+Instalación en un entorno virtual:
 
-Responde:
-1. ¿Me asignas esta tarea? Yo la ejecuto
-
-### Finalizacion de tarea
-
-Responde:
-1. ¿Actualizas el registro? La he finalizado con estos resultados
-
-## Prototipo
-
-Un script monolitico escrito en Python.
-1. Despliegua un servidor ASGI con Uvicorn y FastAPI en: 127.0.0.1:12221 (por defecto)
-2. Carga y monta los modulos disponibles
-> Actualmente solo: GET (modules/get.py)
-3. Ofrece los endpoints HTTP: 
-	- GET /tasks -> List[Task]
-	> Consulta TODA la lista de tareas existentes
-	- GET /tasks/pending
-	> Consulta SOLO la lista de tareas pendientes
-	- GET /tasks/finished
-	> Consulta SOLO la lista de tareas finalizadas
-	- GET /task/<\task-identification>
-	> Solicita la informacion especifica de la tarea respectiva
-
-	- POST /create-task
-	> Solicita la informacion de la tarea, y la integra al Registro de Tareas
-	- POST /start-task
-	> Solicita la asignacion de una tarea para su ejecucion. Esta operacion RESERVA la tarea (bloqueo atomico excluyente) para brindar idempotencia y proteger ante condiciones de carrera
-	> Incluye: OperationParameters
-	- POST /finish-task
-	> Envia resultados de la ejecucion de una tarea asignada
-	> Incluye: OperationResults
-
-Registro de modulos:
-```python
-class ModuleRegistry:
-	modules: dict[Str, Module] = {}
-
-	def exists_module(self, module_identification) -> bool: ...
-	def get_module(self, module_identification) -> Optional[Module]: ...
-	def mount_module(self, module: Module) -> str | bool: ...
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 ```
 
-Registro de tarea:
-```python
-class TaskRegistry:
-	tasks: dict[str, Task] = {}
+## Ciclo de vida
 
-	def create_task(self, module_identification, operation_parameters) -> str | bool: ...
-	def exists_task(self, task_identification) -> bool: ...
-	def get_task(self, task_identification) -> Optional[Task]: ...
+Preparar la instalación local:
+
+```bash
+python bmc-o.py --deploy
 ```
 
-Parametros de operacion:
-```python
-class OperationParameters: ...
+Iniciar BMC-O:
+
+```bash
+python bmc-o.py --operate
 ```
 
-Resultados de operacion:
-```python
-class OperationResults: ...
+Retirar el marcador de despliegue:
+
+```bash
+python bmc-o.py --retract
 ```
 
-> Los modelos de parametros de operacion y resultados de operacion DEBEN ser descritos por la operacion. Estos deben ser presentables y serializables en estructura de datos dict, y JSON. Asi, cada operacion indica con detalle que parametros recibe, y que resultados entrega (contrato).
-> Aqui surge una duda pendiente a resolver: ¿Que estructura de datos sirve para representar adecuadamente este tipo de necesidad de especificacion, y validacion? Quizas usemos mi libreria: DataValue (https://github.com/specter327/datavalue)
+La ruta de datos predeterminada es `~/.local/share/bmc-o`. Puede cambiarse mediante `BMC_O_HOME`. El despliegue crea un marcador de instalación. La retracción elimina únicamente ese marcador e intenta retirar el directorio si queda vacío; no elimina archivos del operador ni recursos externos.
 
-Operacion:
-```python
-class ModuleContract(ABC):
-	@abstractmethod
-	def verify_parameters(self, parameters: OperationParameters) -> bool: ...
+## Configuración del ASGIServer
 
-	@abstractmethod
-	def execute(self, parameters: OperationParameters) -> OperationResults: ...
+Variables:
+
+- `BMC_O_HOST`: dirección de escucha; predeterminado `0.0.0.0`.
+- `BMC_O_PORT`: puerto TCP; predeterminado `12221`.
+
+Ejemplo:
+
+```bash
+BMC_O_HOST=127.0.0.1 BMC_O_PORT=12221 python bmc-o.py --operate
 ```
 
-Estado de tarea:
-```python
-class TaskStatus(str, Enum):
-	PENDING = "PENDING"
-	FINISHED = "FINISHED"
-	EXECUTING = "EXECUTING"
+El servidor HTTP es único. Los servicios funcionales aportan routers; no inician servidores independientes.
+
+## API disponible en esta entrega
+
+- `GET /api/v1/health`: estado básico de la aplicación.
+- `GET /api/v1/services`: inventario y estado de los servicios.
+- `GET /api/v1/capabilities/modules`: catálogo autoritativo de módulos cargados.
+- `GET /api/v1/capabilities/modules/{module_identification}`: descripción de un módulo.
+- `GET /api/v1/knowledge-source`: estado del adaptador KnowledgeSource y alcance de persistencia implementado.
+- `GET /api/v1/tasks` y `GET /api/v1/tasks/{task_id}`: consulta de registros de tareas.
+- `POST /api/v1/tasks`: valida y persiste una definición de tarea.
+- `GET /api/v1/campaigns` y `GET /api/v1/campaigns/{campaign_id}`: consulta de campañas.
+- `POST /api/v1/campaigns`: crea y persiste una campaña, opcionalmente con tareas validadas contra el catálogo exacto de módulos.
+- `GET /api/v1/servers` y `GET /api/v1/servers/{server_id}`: consulta perfiles de entidades con rol `SERVER` persistidos explícitamente.
+
+Los endpoints de inventario son de consulta. Las operaciones de tareas y campañas solo administran metadatos persistentes; no asignan ni ejecutan trabajos. El ASGIServer escucha en todas las interfaces por defecto; restringe `BMC_O_HOST` a loopback cuando no necesites acceso desde otros dispositivos. No se incorpora autenticación en esta fase.
+
+## KnowledgeSource
+
+El adaptador reconoce la configuración por variables `BMC_KNOWLEDGE_DB_*` definida por `KnowledgeSourceConfig`. Esta entrega no inicializa automáticamente el esquema ni establece una conexión de base de datos durante el arranque.
+
+KnowledgeSource persiste perfiles de Entity, eventos de auditoría, registros de tareas y campañas. Los resultados de ejecución y el progreso agregado aún no están implementados. El esquema debe inicializarse explícitamente con una cuenta que tenga privilegios DDL antes de utilizar las operaciones persistentes; BMC-O no ejecuta migraciones automáticamente durante el arranque.
+
+## CapabilitySource
+
+CapabilitySource es local a la instalación BMC-O durante el MVP. `CapabilitySourceService` carga el catálogo desde `src/modules` y expone sus descripciones mediante el ASGIServer común. La importación dinámica ejecuta código Python; solo deben instalarse módulos de confianza en ese repositorio.
+
+## Pruebas
+
+Ejecutar desde la raíz del repositorio:
+
+```bash
+python -m pytest -q
 ```
 
-Tarea (dataclass):
-```python
-@dataclass
-class Task:
-	task_identification: str # Identificacion aleatoria y unica generada dinamicamente en la creacion de la tarea
-	module_identification: str # Indica: Que modulo se utilizara
-	task_status: TaskStatus # Estatus generico de tarea. Al comienzo: PENDING
-	operation_parameters: dict # Parametros de la tarea. Debe cumplir con el contrato establecido por el modulo respectivo
-	operation_results: Optional[dict] = None # Resultados de la tarea. Debe cumplir con el contrato establecido por el modulo respectivo
+Las pruebas de BMC-O verifican composición, límites de API, persistencia mediante dobles de prueba y comportamiento no destructivo de deploy/retract. No sustituyen todavía las pruebas end-to-end de BMC-O/BMC-S.
 
-	@classmethod
-	def create(cls, module_identification, operation_parameters) -> Task: ...
-	# Al crearse: Valida la existencia del modulo, y valida con el modulo los parametros proporcionados
 
-	# Serializacion -> Almacenamiento y transporte
-	def to_dict(self) -> dict: ...
-	def to_json(self) -> str: ...
+## Compatibilidad multiplataforma
 
-	@classmethod
-	def from_dict(cls) -> Task: ...
-	
-	@classmethod
-	def from_json(cls) -> Task: ...
-
-	# Cambio de estado
-	def set_executing(self) -> bool: ...
-	def set_finished(self, results) -> bool: ...
-```
+BMC-O tiene como objetivos de compatibilidad Windows, GNU/Linux y macOS. La implementación y sus dependencias deben poder instalarse y ejecutarse en los tres sistemas operativos. La matriz normativa y el estado de verificación se mantienen en [compatibility.md](compatibility.md); GitHub Actions ejecuta la suite en runners nativos de cada plataforma.

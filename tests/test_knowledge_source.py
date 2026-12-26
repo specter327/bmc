@@ -184,11 +184,13 @@ class KnowledgeSourceDatabaseOperationTests(unittest.TestCase):
 
     def test_initialize_schema_executes_all_ddl_statements(self):
         self.source.initialize_schema()
-        self.assertEqual(len(self.cursor.statements), 3)
+        self.assertEqual(len(self.cursor.statements), 6)
         combined = "\n".join(statement for statement, _ in self.cursor.statements)
         self.assertIn("CREATE TABLE IF NOT EXISTS bmc_entity_profiles", combined)
         self.assertIn("CREATE TABLE IF NOT EXISTS bmc_audit_events", combined)
         self.assertIn("CREATE INDEX IF NOT EXISTS bmc_audit_events_created_at_idx", combined)
+        self.assertIn("CREATE TABLE IF NOT EXISTS bmc_tasks", combined)
+        self.assertIn("CREATE TABLE IF NOT EXISTS bmc_campaigns", combined)
 
 
 if __name__ == "__main__":
