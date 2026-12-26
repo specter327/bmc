@@ -78,7 +78,7 @@ El servidor HTTP es único. Los servicios funcionales aportan routers; no inicia
 - `GET /api/v1/tasks` y `GET /api/v1/tasks/{task_id}`: consulta de registros de tareas.
 - `POST /api/v1/tasks`: valida y persiste una definición de tarea.
 - `GET /api/v1/campaigns` y `GET /api/v1/campaigns/{campaign_id}`: consulta de campañas.
-- `POST /api/v1/campaigns`: crea y persiste una campaña vacía.
+- `POST /api/v1/campaigns`: crea y persiste una campaña, opcionalmente con tareas validadas contra el catálogo exacto de módulos.
 - `GET /api/v1/servers` y `GET /api/v1/servers/{server_id}`: consulta perfiles de entidades con rol `SERVER` persistidos explícitamente.
 
 Los endpoints de inventario son de consulta. Las operaciones de tareas y campañas solo administran metadatos persistentes; no asignan ni ejecutan trabajos. El ASGIServer escucha en todas las interfaces por defecto; restringe `BMC_O_HOST` a loopback cuando no necesites acceso desde otros dispositivos. No se incorpora autenticación en esta fase.
